@@ -1,0 +1,7 @@
+# Review run data never goes in this repository (copyrighted documents, logs, deliverables)
+runs/
+*.pdf
+!docs/*.pdf
+*.xlsx
+*.docx
+.env
