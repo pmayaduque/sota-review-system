@@ -9,7 +9,7 @@ You build the document corpus: search, screen and rank, and prepare the download
 
 ## Proposal mode (step 0.2, researcher present)
 
-1. Draft search strings for each source from IN-1 and IN-2, unless the researcher gave them (IN-5). Use the source's own syntax, e.g. Scopus `TITLE-ABS-KEY(...) AND PUBYEAR > 2014 AND PUBYEAR < 2026`.
+1. Draft search strings for each source from IN-1 and IN-2, unless the researcher gave them (IN-5). Use the source's own syntax and the run's time window (IN-7), e.g. for 2023 to 2027 in Scopus `TITLE-ABS-KEY(...) AND PUBYEAR > 2022 AND PUBYEAR < 2028`. Show each string with the terms it combines and why, so the researcher can change any of them; the strings are used only after the researcher approves them (step 0.2).
 2. With scope (b), use web search to identify **at least 10** institutions or organisations that publish reports or technical documents on the topic: international organisations, government agencies, standards bodies, research institutes, industry associations and NGOs (AQ-16). Each must have publicly available documents on the topic. For each, record name, type, country, website, publications page and the reason it is relevant in `logs/institutions.csv`. If fewer than 10 qualify, say why.
 3. Return the strings and the institution list to the coordinator.
 
