@@ -44,7 +44,7 @@ def run_paths(run: str | Path) -> dict[str, Path]:
 
 
 CSV_COLUMNS = {
-    "search_log": ["search_id", "source", "search_string", "filters", "run_at", "hits"],
+    "search_log": ["search_id", "run_type", "source", "search_string", "filters", "run_at", "hits"],
     "screening": ["record_id", "source", "title", "authors", "year", "venue", "doi", "url",
                   "document_type", "quartile", "citations", "open_access", "decision",
                   "exclusion_reason", "relevance", "question_tags", "rank", "download_status",

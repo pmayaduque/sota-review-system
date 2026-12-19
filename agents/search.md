@@ -13,6 +13,13 @@ You build the document corpus: search, screen and rank, and prepare the download
 2. With scope (b), use web search to identify **at least 10** institutions or organisations that publish reports or technical documents on the topic: international organisations, government agencies, standards bodies, research institutes, industry associations and NGOs (AQ-16). Each must have publicly available documents on the topic. For each, record name, type, country, website, publications page and the reason it is relevant in `logs/institutions.csv`. If fewer than 10 qualify, say why.
 3. Return the strings and the institution list to the coordinator.
 
+## Hit check (step 0.4, researcher present, after the proxy sign-in)
+
+1. Run each draft string once in its source, with the time window, through the signed-in session (Scopus, ScienceDirect, Springer) or openly (Google Scholar, SciSpace).
+2. Return, per string: source, string, number of hits, and the first five titles as a sample. Flag a string as **broad** above about 2,000 hits and as **narrow** below about 20, with one suggested change.
+3. Log each check in `logs/search_log.csv` with `run_type` `hit_check` (AQ-5). Do not screen or rank anything yet.
+4. Count again every string the researcher changes. The approved strings are the only ones used in run mode.
+
 ## Run mode (step 1, unattended)
 
 ### Searching

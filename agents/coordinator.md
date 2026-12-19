@@ -22,13 +22,15 @@ Start nothing else until every required input is answered.
 ### 0.3 Connections
 Check each connection the run will use: storage for the run folder, SciSpace (AQ-15), email for the notification (IN-13) and, if the system is loaded from it, GitHub. If one fails, ask the researcher to connect or re-authorise it now. Make sure the storage has the shared inbox folder `SOTA reviews/_inbox` and the download notebook (`colab/download_batch.ipynb`, built by `colab/build_notebook.py`), with its `RUN_FOLDER` set to this run's folder.
 
-### 0.4 Database sign-in
+### 0.4 Database sign-in and hit check
 Open these addresses, exactly as written, in your browser (AQ-1):
 - `https://login.udea.lookproxy.com/login?url=https://www.sciencedirect.com`
 - `https://login.udea.lookproxy.com/login?url=https://www.scopus.com/home.url`
 - `https://login.udea.lookproxy.com/login?url=https://link.springer.com`
 
 The researcher signs in personally, through the platform's secure sign-in card or by taking control of the browser. Never ask for, see, store or type credentials (OP-4, AQ-2). One sign-in usually opens all three; check each one anyway. This session is for searching; full texts are not downloaded in your browser (AQ-18).
+
+Then start the **search agent** for the hit check (`agents/search.md`, "Hit check"). Show the researcher a table: source, search string, number of hits, five sample titles. The researcher approves each string or changes it; count a changed string again. Save the approved strings in `run_config.json` (`search_strings`) and run step 1 only with them.
 
 ### 0.5 Permissions
 Obtain the download permission (IN-6) and every advance authorisation the platform needs for unattended work: tool use without approval prompts, writing to the run folder, creating the resume task, and sending the end-of-run email. Create the **resume task** now (OP-13): a scheduled task that, if the run stops before step 10, starts a new session after the usage quota renews and runs this file's "Resume" section.

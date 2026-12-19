@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.1 hit check (19 December 2026)
+
+- Step 0.4 adds a hit check: after the proxy sign-in, each draft search string is run once and the researcher sees the hits per source and sample titles, then approves or changes the strings before step 1. `search_log.csv` gains `run_type`.
+
 ## v3 acquisition (19 December 2026)
 
 After the pilot showed that publishers block automated subscription downloads (Springer bot check, ScienceDirect refusal to automated agents) and that files in the agent's cloud browser cannot reach the run folder:

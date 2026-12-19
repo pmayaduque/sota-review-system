@@ -83,7 +83,9 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 
 ## logs/search_log.csv (AQ-5)
 
-`search_id, source, search_string, filters, run_at, hits`
+`search_id, run_type, source, search_string, filters, run_at, hits`
+
+- `run_type`: `hit_check` (step 0.4, the researcher approves the strings) or `search` (step 1)
 
 ## logs/screening.csv (AQ-6, AQ-17)
 
