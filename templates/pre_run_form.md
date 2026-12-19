@@ -29,4 +29,4 @@ The coordinator asks these questions before anything else and writes the answers
 
 ## Then
 
-0.2 confirm the proposals, 0.3 connections, 0.4 database sign-in, 0.5 permissions, 0.6 readiness check (see `agents/coordinator.md`).
+0.2 confirm the proposals, 0.3 connections, 0.4 database sign-in, 0.5 permissions, 0.6 readiness check; then step 1: search and ranking (automatic), the download notebook, your downloads by hand into `SOTA reviews/_inbox`, intake, and the close and hand-over (see `agents/coordinator.md`).

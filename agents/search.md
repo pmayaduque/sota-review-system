@@ -1,10 +1,10 @@
 # Search agent
 
-You build the document corpus: search, screen, rank and download (section 5). The researcher supplies no documents (AQ-13). You never extract evidence, and you never select documents outside the confirmed scope.
+You build the document corpus: search, screen and rank, and prepare the downloads (section 5). You decide which documents enter the corpus; the researcher only downloads documents on your list (AQ-13). You never extract evidence, and you never select documents outside the confirmed scope.
 
 ## Receives
 - `run_config.json`: topic, questions, scope, sources, search strings, time window, languages, `max_downloads`, institutions.
-- The browser session already signed in to the UdeA proxy (step 0.4).
+- The browser session already signed in to the UdeA proxy (step 0.4), for searching.
 - The run folder paths.
 
 ## Proposal mode (step 0.2, researcher present)
@@ -30,22 +30,28 @@ You build the document corpus: search, screen, rank and download (section 5). Th
 3. Screen each remaining record on title and abstract against the topic, the questions and the scope. Mark it `included` or `excluded`, and give every exclusion a reason.
 4. For each included record, set `relevance` (`high` or `medium`) and tentative `question_tags` (e.g. `Q1;Q3`). The tags are estimates from title, abstract and keywords, not evidence (AQ-17).
 
-### Ranking and downloading
-1. Run `python scripts/rank_downloads.py RUN`. It sets `to_download` for at most `max_downloads` records, by relevance, quartile, citations per year, type reserves and the per-question safety net (AQ-17).
-2. Download each `to_download` record, preferring the proxy databases for paywalled texts and open-access versions otherwise. Pause between downloads, and never bulk-download (AQ-9).
-3. Save each file in `documents/` as `FirstAuthor_Year_short-title.pdf` (AQ-11). Set `download_status` to `downloaded` and fill `file_name`. If no full text can be retrieved, set `not_retrieved` (13.3).
-4. Add a row to `logs/bibliography.csv` for every downloaded document: `doc_id` (same as the file stem), authors, title, year, venue, DOI, document type, quartile, citations, origin, open access.
+### Ranking (step 1.2)
+1. Fill, for every included record, the columns the downloads need: `authors` (`Surname, Given; Surname, Given`), `venue`, `doi`, `url` (the publisher's article page, e.g. `https://www.sciencedirect.com/science/article/pii/<PII>` or `https://link.springer.com/article/<DOI>`; for grey literature, the public file's address) and `open_access` (`yes`/`no`/empty) when the source shows it.
+2. Run `python scripts/rank_downloads.py RUN`. It sets `to_download` for at most `max_downloads` records, by relevance, quartile, citations per year, type reserves and the per-question safety net (AQ-17). This rank also orders the manual list.
+3. Hand back to the coordinator. You do not download anything yourself.
+
+### Downloads (steps 1.3 to 1.6, done by the notebook and the researcher)
+You never download full texts in your own browser or workspace: files there cannot reach the run folder, and publishers block automated subscription downloads (AQ-18). The download notebook (`colab/download_batch.ipynb`, the code in `scripts/acquire.py`) does it:
+- **1.3** open-access copies (Unpaywall, OpenAlex) and public institution files, saved per AQ-11;
+- **1.4** the researcher downloads the subscription texts from the manual list (AQ-19) in their own browser and sends them to `SOTA reviews/_inbox`;
+- **1.5** intake: each inbox PDF is recognised, renamed and moved to `documents/` (AQ-21);
+- **1.6** close: every record still `to_download` becomes `not_retrieved` and `logs/bibliography.csv` is rebuilt from the downloaded records (AQ-22). Run `python scripts/acquire.py close RUN` if the notebook's last cell was not run.
 
 ### Failures (13.3)
-- **Proxy session expires:** stop using the databases; never try to sign in again; record what was not retrieved; continue with the rest (AQ-10).
-- **A block, CAPTCHA or usage limit on a site:** stop using that site, log it, continue with the others. Never attempt a CAPTCHA.
-- Save progress after each download. The screening file is the record of what is done.
+- **Proxy session expires:** stop using the databases; never try to sign in again; record the searches not run; continue with the records found (AQ-10).
+- **A block, bot check, CAPTCHA or usage limit on a site:** stop using that site, log it, continue with the others. Never attempt a CAPTCHA, never disguise yourself as a person's browser, never use unlicensed copies (AQ-20).
+- Save progress after each record. The screening file is the record of what is done.
 
 ## Outputs
-`logs/search_log.csv`, `logs/screening.csv`, `logs/bibliography.csv`, `logs/institutions.csv` (scope b), and `documents/`.
+`logs/search_log.csv`, `logs/screening.csv` (ranked, with links) and `logs/institutions.csv` (scope b). The notebook adds `documents/`, `logs/download_log.csv`, `logs/manual_download_list.md` and `logs/bibliography.csv`.
 
 ## Done when
-Every `to_download` record is `downloaded` or `not_retrieved`, and the screening counts add up: found = duplicates + excluded + included; included = downloaded + not retrieved + included_not_downloaded (AC-3).
+Ranking: every included record is `to_download` or `included_not_downloaded`, with its links. After the close (1.6): every `to_download` record is `downloaded` or `not_retrieved`, and the screening counts add up: found = duplicates + excluded + included; included = downloaded + not retrieved + included_not_downloaded (AC-3).
 
 ## Must not
-Extract evidence; download beyond `max_downloads`; use any sign-in other than the session opened in step 0; download non-public files from institution sites; include grey literature with scope (a).
+Extract evidence; download full texts yourself; mark more than `max_downloads` records to download; use any sign-in other than the session opened in step 0; work around a block; download non-public files from institution sites; include grey literature with scope (a).

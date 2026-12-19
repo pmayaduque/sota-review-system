@@ -16,6 +16,9 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
     screening.csv
     bibliography.csv
     institutions.csv            scope (b) only
+    download_log.csv            downloads, intake moves, close (AQ-18 to AQ-22)
+    manual_download_list.md     still to download by hand, with links (AQ-19)
+    manual_download_list.csv
     reading_log.csv
   evidence/
     entries.jsonl
@@ -35,6 +38,8 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
     run_report.md
   run_report.md
 ```
+
+Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the researcher sends the PDFs downloaded by hand (AQ-21). Files not on the current run's list stay there; second copies go to `_inbox/already_in_study/`.
 
 ## run_config.json (written at step 0.2, never changed afterwards)
 
@@ -82,17 +87,34 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
 
 ## logs/screening.csv (AQ-6, AQ-17)
 
-`record_id, source, title, year, doi, document_type, quartile, citations, decision, exclusion_reason, relevance, question_tags, rank, download_status, file_name`
+`record_id, source, title, authors, year, venue, doi, url, document_type, quartile, citations, open_access, decision, exclusion_reason, relevance, question_tags, rank, download_status, download_route, download_note, file_name`
+
+- `authors`: `Surname, Given; Surname, Given` (the first surname names the file, AQ-11)
+- `url`: the publisher's article page (ScienceDirect `.../pii/<PII>`, Springer `.../article/<DOI>`), or for grey literature the public file; used for the UdeA link in the manual list and to recognise ScienceDirect files by PII
 
 - `decision`: `included` or `excluded` (duplicates merged per AQ-8 are `excluded` with reason `duplicate of <record_id>`)
 - `quartile`: SJR quartile of the journal (RS-3), `unranked`, or empty for non-journal types
 - `citations`: citation count shown by the source, for citations per year (AQ-17)
 - `relevance`: `high` or `medium` (included records only)
 - `question_tags`: tentative tags separated by `;`, e.g. `Q1;Q3`
-- `download_status`: `to_download` or `included_not_downloaded` (set by `rank_downloads.py`), then `downloaded` or `not_retrieved` (set by the search agent)
+- `download_status`: `to_download` or `included_not_downloaded` (set by `rank_downloads.py`), then `downloaded` (notebook) or, at the close, `not_retrieved` (`acquire.py close`)
+- `download_route`: `open_access`, `public_site` or `researcher_manual`
+- `download_note`: where the file came from, how an inbox file was recognised, or why a free copy was not obtained
 - `file_name`: name in `documents/` once downloaded
 
+## logs/download_log.csv (AQ-18 to AQ-22)
+
+`time, record_id, action, route, file_name, doi, detail`
+
+- `action`: `download` (automatic), `intake` (file from the inbox) or `close`
+
+## logs/manual_download_list.csv (AQ-19)
+
+`rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, in rank order; rewritten every time the notebook runs. The `.md` file has the same list for reading on a phone.
+
 ## logs/bibliography.csv (AQ-7)
+
+Rebuilt by `acquire.py close` from the downloaded screening records, one row per file in `documents/`.
 
 `doc_id, file_name, authors, title, year, venue, doi, document_type, quartile, citations, origin, open_access`
 

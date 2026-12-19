@@ -1,5 +1,13 @@
 # Changelog
 
+## v3 acquisition (19 December 2026)
+
+After the pilot showed that publishers block automated subscription downloads (Springer bot check, ScienceDirect refusal to automated agents) and that files in the agent's cloud browser cannot reach the run folder:
+- Step 1 is now shared with the researcher: the search agent searches, screens and ranks; a Colab notebook downloads open-access copies and public files; the researcher downloads subscription full texts in their own browser from a ranked list with UdeA links; the notebook recognises, renames and files them from `SOTA reviews/_inbox`; the acquisition is closed at hand-over (AQ-18 to AQ-22).
+- Blocks are never worked around; requests name the system (AQ-20). Publisher terms as decided by the researcher (AQ-23).
+- New `scripts/acquire.py` (open-access, intake, manual-list, status, close) with 6 tests; notebook v3 carries the same code. Screening gains `authors`, `venue`, `url`, `open_access`, `download_route`, `download_note`; new `download_log.csv` and manual list.
+- Requirements v3, search and coordinator agents, data formats, README and workflow diagram updated.
+
 ## v2.0 system build (18 December 2026)
 
 - Agent instructions for the coordinator, search, documentary, reviewer, researcher and writer agents.

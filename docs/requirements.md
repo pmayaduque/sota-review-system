@@ -1,8 +1,8 @@
-# Requirements: Multi-Agent System for State-of-the-Art Review (v2)
+# Requirements: Multi-Agent System for State-of-the-Art Review (v3)
 
-18 December 2026 · Pablo Andrés Maya
+19 December 2026 · Pablo Andrés Maya
 
-Reader: an AI (or developer) that will build and run the system. This version replaces the requirements of 14 December 2026. “Must” marks a mandatory requirement. Items marked **\[D\]** are defaults: the human researcher confirms or changes them in the pre-run form (section 3), so the run never stops to ask. Requirement IDs (IN-1, AQ-1, ...) are stable and are used in logs and tests.
+Reader: an AI (or developer) that will build and run the system. This version replaces v2 of 18 December 2026; the changes are in acquisition (sections 1, 2, 3.3, 4, 5, 13, 15 and 16), after the pilot showed that publishers block automated downloads of subscription full texts. “Must” marks a mandatory requirement. Items marked **\[D\]** are defaults: the human researcher confirms or changes them in the pre-run form (section 3), so the run never stops to ask. Requirement IDs (IN-1, AQ-1, ...) are stable and are used in logs and tests.
 
 ## 1. Purpose and scope
 
@@ -10,8 +10,9 @@ Build a system of AI agents, supervised by a human researcher, that produces a s
 
 In scope:
 
-- Searching ScienceDirect, Scopus and Springer Nature Link through the UdeA remote-access proxy, plus open Google Scholar and SciSpace, and downloading the selected documents.
-- With scope (b), searching open websites for grey literature and technical documents and downloading the public files. The system builds the document folder itself; the human researcher supplies no documents.
+- Searching ScienceDirect, Scopus and Springer Nature Link through the UdeA remote-access proxy, plus open Google Scholar and SciSpace, and selecting the documents to download.
+- Downloading the selected documents: open-access copies and public files automatically; subscription full texts by the human researcher in their own browser, from a ranked list the system prepares, after which the system recognises, renames and files them (AQ-18 to AQ-21).
+- With scope (b), searching open websites for grey literature and technical documents and downloading the public files. The system decides which documents enter the corpus; the human researcher only downloads documents on the system’s list.
 - Extracting and verifying evidence, answering the research questions and writing the paper.
 
 Out of scope: submitting the paper, deciding the next research steps (the human researcher does this), and any access to sources that needs credentials other than the human researcher’s own sign-in at the start of a run.
@@ -22,9 +23,9 @@ The system has one human and six agents; the coordinator is the only channel bet
 
 | Actor | Responsibility | Must not |
 | --- | --- | --- |
-| Human researcher | Provides the inputs, signs in to the proxy at the start of a run, makes the final judgement on the evidence, answers and paper, and decides next steps. | - |
+| Human researcher | Provides the inputs, signs in to the proxy at the start of a run, downloads by hand the subscription full texts on the system’s list (AQ-19), makes the final judgement on the evidence, answers and paper, and decides next steps. | - |
 | Coordinator agent | Collects inputs, passes them and intermediate results between agents, controls the workflow, saves progress, delivers the results. | Search, extract, edit or verify evidence; write answers or the paper; perform a content review. |
-| Search agent | Runs the searches, screens titles and abstracts, downloads selected documents, records the search log. | Extract evidence; select documents outside the inputs’ scope. |
+| Search agent | Runs the searches, screens titles and abstracts, ranks the documents to download, gets the open-access and public files, prepares the manual download list, records the search log. | Extract evidence; select documents outside the inputs’ scope. |
 | Documentary agent | Reads the documents, extracts verbatim evidence, creates the evidence file and reading log, fixes or deletes rejected entries. | Verify its own entries; add evidence after verification starts. |
 | Reviewer agent | Independently checks every entry against the source document. | Edit quotes or add evidence. |
 | Researcher agent | Answers each research question from the accepted evidence, with a descriptive part and a discussion part. | Use evidence that is not accepted; present background knowledge as evidence; add or change evidence. |
@@ -34,7 +35,7 @@ The human researcher is a person; the researcher agent is an AI agent. Where thi
 
 ## 3. Inputs: the pre-run form
 
-Everything the run needs from the human researcher is collected in one form before the run starts; after the readiness check (step 0.6) the run is autonomous and must never wait for an answer.
+Everything the run needs from the human researcher is collected in one form before the run starts; after the hand-over at the end of step 1 (1.6) the run is autonomous and must never wait for an answer.
 
 ### 3.1 Required inputs
 
@@ -61,21 +62,22 @@ Everything the run needs from the human researcher is collected in one form befo
 | IN-14 | Review answers before the paper | No: the writer agent starts without waiting |
 | IN-15 | Maximum article length | 30 pages without references (Word, single spacing, 12-point font), tables and figures included |
 
-### 3.3 Step 0: everything that needs the researcher
+### 3.3 Steps 0 and 1: everything that needs the researcher
 
-Step 0 is the only step that needs the researcher. Every operation that requires the researcher’s presence, sign-in, permission or approval must happen in step 0, and no later step may require any of them. The researcher leaves only when the readiness check (0.6) passes in full; the next morning the results are in the run folder.
+Steps 0 and 1 are the only steps that need the researcher. Every operation that requires the researcher’s presence, sign-in, permission, approval or own browser must happen in them, and no later step may require any of them. In step 1 the researcher is needed only for the downloads by hand (1.4); the searching and screening run on their own. The researcher leaves after the hand-over (1.6); the next morning the results are in the run folder.
 
 - **0.1 Form.** The coordinator asks for every input in 3.1 and shows the settings in 3.2. Nothing else may start.
 - **0.2 Proposals and confirmation.** The search agent drafts the search strings and, with scope (b), the list of institutions (AQ-16). The coordinator repeats back all inputs, settings, search strings, institutions and the models chosen (OP-12), and waits for the researcher’s explicit confirmation.
 - **0.3 Connections.** The coordinator checks every connection the run will use, and the researcher connects or re-authorises any that fails: Google Drive (run folder, IN-12), SciSpace (AQ-15), the email account for the notification (IN-13) and, if the platform loads the system from it, GitHub (OP-10).
 - **0.4 Database sign-in.** The coordinator opens the UdeA proxy pages for ScienceDirect, Scopus and Springer Nature Link (AQ-1) in its browser, and the researcher signs in personally (OP-4).
 - **0.5 Permissions.** The researcher gives the download permission (IN-6) and authorises in advance, in the platform, every action the run will take unattended: tool use without approval prompts, writing to the run folder, creating the resume task (OP-13) and sending the end-of-run email.
-- **0.6 Readiness check and hand-over.** The coordinator runs the checks below and reports each result. A failed check is fixed with the researcher present, or the researcher decides to drop that source, and the decision is recorded. When every check passes, the coordinator tells the researcher they can leave. From here the run is autonomous.
+- **0.6 Readiness check.** The coordinator runs the checks below and reports each result. A failed check is fixed with the researcher present, or the researcher decides to drop that source, and the decision is recorded. When every check passes, step 1 starts.
 
 | Check | Test that must pass |
 | --- | --- |
 | Run folder | Create the run folder in Google Drive, write a test file and read it back. |
-| Proxy databases | Open one known full-text article in each database and confirm the full text is visible (AQ-3). |
+| Proxy databases | Open each database through the proxy and run a test search; confirm one known article shows its full text (AQ-3). |
+| Download notebook | The notebook is in the researcher’s storage, opens in Colab and can reach the run folder and the inbox folder (AQ-18, AQ-21). |
 | SciSpace | A test query returns results. |
 | Google Scholar | A test query returns results without a block or CAPTCHA. |
 | Email | The notification account is connected and authorised to send. |
@@ -83,16 +85,25 @@ Step 0 is the only step that needs the researcher. Every operation that requires
 | Permissions | No action planned for steps 1 to 10 needs an approval that has not been given. |
 | System version | The version of the system in use is recorded in run\_config.json. |
 
+Step 1, acquisition (section 5). The researcher stays reachable, but is needed only in 1.3 to 1.6:
+
+- **1.1 Search and screening.** The search agent searches, merges duplicates and screens titles and abstracts (AQ-5, AQ-6, AQ-8). Unattended; the researcher may step away.
+- **1.2 Ranking.** A script ranks the included records and marks at most IN-9 of them to download (AQ-17).
+- **1.3 Automatic downloads.** The researcher runs the download notebook once (AQ-18): it gets the open-access copies and the public files of the institutions, and shows the manual download list (AQ-19).
+- **1.4 Downloads by hand.** The researcher downloads, in their own browser and signed in to UdeA, the documents of the list they choose, top of the list first, and sends the files to the shared inbox folder (AQ-21).
+- **1.5 Intake.** The researcher runs the notebook again: it recognises, renames and files every PDF in the inbox and updates the list (AQ-21). Steps 1.4 and 1.5 can be repeated.
+- **1.6 Close and hand-over.** The acquisition is closed: every record still to download becomes not retrieved, and the bibliography is rebuilt (AQ-22). The coordinator checks that every document in `documents/` has its bibliography row, reports the counts, and tells the researcher they can leave. From here the run is autonomous.
+
 ## 4. Workflow
 
-After step 0 the run is autonomous: it moves from acquisition to evidence, then to answers and the paper, and the evidence can only shrink after it is first verified.
+After step 1 the run is autonomous: it moves from acquisition to evidence, then to answers and the paper, and the evidence can only shrink after it is first verified.
 
 ![Review workflow: evidence is closed once verified; only accepted entries move on](workflow.png)
 
 | Step | From / to | Action |
 | --- | --- | --- |
-| 0 | Researcher and coordinator | Every operation that needs the researcher: form, confirmation, connections, database sign-in, permissions and readiness check (section 3.3). Last step with the researcher present. |
-| 1 | Coordinator to search agent | Passes topic, questions, scope, search strings and settings (IN-1 to IN-10). The search agent searches, screens and downloads (section 5) and returns the downloaded documents, the search log and the bibliographic data with quartiles. |
+| 0 | Researcher and coordinator | Form, confirmation, connections, database sign-in, permissions and readiness check (section 3.3). |
+| 1 | Coordinator to search agent; researcher | Passes topic, questions, scope, search strings and settings (IN-1 to IN-10). The search agent searches, screens and ranks; open-access and public files are downloaded automatically; the researcher downloads the subscription full texts on the list; the files are recognised and renamed; the acquisition is closed at hand-over (sections 3.3 and 5). Returns the documents, the search log, the screening and the bibliographic data with quartiles. Last step with the researcher present. |
 | 2 | Coordinator to documentary agent | Passes topic, questions, scope and the corpus (the documents downloaded in step 1). The documentary agent reads (section 6) and extracts evidence (section 7), and returns the evidence tables and reading log. The evidence set is now closed (EV-8). |
 | 3 | Coordinator to reviewer agent | Passes the questions, the entries (quote, document, page, question) and access to the corpus, but not the documentary agent’s reasoning. The reviewer returns a verdict and reason for every entry (section 8). |
 | 4 | Coordinator | If nothing was rejected, goes to step 7. |
@@ -112,22 +123,28 @@ The search agent builds the document corpus from the databases and records every
 | ID | Requirement |
 | --- | --- |
 | AQ-1 | Scientific literature behind paywalls is accessed only through these UdeA proxy addresses, exactly as written:<br>• ScienceDirect: `https://login.udea.lookproxy.com/login?url=https://www.sciencedirect.com`<br>• Scopus: `https://login.udea.lookproxy.com/login?url=https://www.scopus.com/home.url`<br>• Springer Nature Link: `https://login.udea.lookproxy.com/login?url=https://link.springer.com` |
-| AQ-2 | The human researcher signs in personally at the start of the run. The system must never ask for, store or type the researcher’s credentials. |
+| AQ-2 | The human researcher signs in personally, in the agent’s browser at step 0.4 and in their own browser at step 1.4. The system must never ask for, store or type the researcher’s credentials, including in the download notebook. |
 | AQ-3 | Before searching, the agent must confirm that each database shows institutional full-text access, and report any that does not. |
 | AQ-4 | Scopus is the primary search index. ScienceDirect and Springer Nature Link are used to retrieve full texts and to run complementary searches. Google Scholar and SciSpace are complementary searches and sources of open-access full texts. |
 | AQ-5 | The agent must log every search: database, exact search string, filters, date run and number of hits. |
-| AQ-6 | Screening has two stages: title and abstract against the topic, questions and scope (IN-3); then retrieval of the full text of included records. Every excluded record gets a reason. |
+| AQ-6 | Screening has two stages: title and abstract against the topic, questions and scope (IN-3); then retrieval of the full text of the records selected to download (AQ-17 to AQ-22). Every excluded record gets a reason. |
 | AQ-7 | For each included document the agent records the bibliographic data (authors, title, year, venue, DOI, document type) and, for journal articles, the journal’s quartile (section 12). |
 | AQ-8 | Duplicates across databases are merged on DOI, or on title and year when there is no DOI. |
-| AQ-9 | Usage must stay at the scale of a careful researcher working by hand: targeted searches and downloads limited to the included documents, never bulk downloading. At most the number of full-text downloads set in IN-9, with pauses between downloads. |
-| AQ-10 | If the proxy session expires, the agent stops using the databases, records which documents it could not retrieve and passes the rest on. It must not try to sign in again. |
+| AQ-9 | Usage must stay at the scale of a careful researcher working by hand: targeted searches and downloads limited to the selected documents, never bulk downloading. At most the number of full-text downloads set in IN-9, with pauses between automatic downloads. |
+| AQ-10 | If the proxy session expires during searching, the agent stops using the databases, records which searches it could not run and continues with the records it has. It must not try to sign in again. |
 | AQ-11 | Downloaded documents are saved with a stable file name (first author, year, short title) in the run folder (section 13.2). |
 | AQ-12 | With scope (b), the agent also searches the open websites in IN-10 for grey literature and technical documents, downloads only publicly available files, and logs and screens them like database records (AQ-5, AQ-6). With scope (a), it does not. |
-| AQ-13 | The agent builds the corpus folder itself: the run’s documents/ folder holds every included document and nothing else. The human researcher supplies no documents. |
+| AQ-13 | The system decides the corpus: the run’s documents/ folder holds only documents selected by the search agent (AQ-17), whoever downloaded them. A file the researcher sends that is not on the list is left out of the corpus (AQ-21). |
 | AQ-14 | Google Scholar is used without signing in, only to find records and open-access full texts, with few and spaced queries. A paywalled record found there is retrieved through the proxy databases if they hold it, otherwise recorded as not retrieved. A CAPTCHA or block stops its use (13.3). |
 | AQ-15 | SciSpace is used through an authorised integration (for example an MCP connector), connected once by the researcher in the platform’s settings before the first run (OP-11). The agents never ask for or use SciSpace credentials. It serves for searching and for open-access full texts. |
 | AQ-16 | With scope (b), before step 0.2 the search agent uses web search to identify at least 10 institutions or organisations that publish reports or technical documents relevant to the topic and questions: international organisations, government agencies, standards bodies, research institutes, industry associations and NGOs. Each must have publicly available documents on the topic. For each it records name, type, country, website, publications page and the reason it is relevant. The researcher may add or remove institutions in step 0.2; if fewer than 10 qualify, the agent says why. |
-| AQ-17 | Download priority, when more records are included than the limit in IN-9. (1) At screening, each included record gets a relevance level (high or medium) and tentative question tags (Q1, Q2, ...) from its title, abstract and keywords; the tags are estimates, not evidence. (2) Records are ranked by relevance level, then journal quartile (Q1 to Q4, unranked last), then citations per year since publication. (3) Places are reserved by type: up to 10% for review articles and, with scope (b), 20% for grey literature; unused reserved places return to the ranking. (4) Safety net: if a question has fewer than 3 tagged documents among those selected, the lowest-ranked selections are swapped for the best-ranked records tagged with that question. (5) Records left out are logged as “included, not downloaded” and reported in the paper’s limitations. |
+| AQ-17 | Download priority, when more records are included than the limit in IN-9. (1) At screening, each included record gets a relevance level (high or medium) and tentative question tags (Q1, Q2, ...) from its title, abstract and keywords; the tags are estimates, not evidence. (2) Records are ranked by relevance level, then journal quartile (Q1 to Q4, unranked last), then citations per year since publication. (3) Places are reserved by type: up to 10% for review articles and, with scope (b), 20% for grey literature; unused reserved places return to the ranking. (4) Safety net: if a question has fewer than 3 tagged documents among those selected, the lowest-ranked selections are swapped for the best-ranked records tagged with that question. (5) Records left out are logged as “included, not downloaded” and reported in the paper’s limitations. (6) The same rank orders the manual download list (AQ-19). |
+| AQ-18 | Download routes, in this order. (1) Automatic: a legal open-access copy found through Unpaywall or OpenAlex, and, with scope (b), the public files of the confirmed institutions. These run in a download notebook in Google Colab that the researcher starts with one action (step 1.3), because the agent’s own workspace cannot reach those sites; the notebook needs no credentials. (2) By hand: subscription full texts are downloaded by the researcher personally, in their own browser, signed in to UdeA (step 1.4). The system does not download subscription full texts automatically: in the pilot of 19 December 2026, Springer Nature Link showed a bot check to automated browsers and ScienceDirect refused downloads to an automated agent, while the same downloads worked in the researcher’s own browser. |
+| AQ-19 | Manual download list. The notebook writes `logs/manual_download_list.md` and `.csv` and shows the list on screen with tappable links: the records still to download, in rank order (AQ-17), each with a UdeA proxy link and a DOI link. Records whose free copy was listed but could not be obtained are on it with the reason. The list is rewritten each time the notebook runs. |
+| AQ-20 | Blocks are never worked around. A bot check, CAPTCHA, refusal or usage limit is logged and the record goes to the manual list. The system never solves a CAPTCHA, never disguises itself as a person’s browser (its requests name the system and a contact email), and never uses unlicensed copies (such as shadow libraries). |
+| AQ-21 | Intake of the files downloaded by hand. The researcher sends the PDFs, with any name, to one shared inbox folder in the storage (`SOTA reviews/_inbox`). Each time the notebook runs, a script recognises each PDF against the run’s list, in this order: publisher file name (ScienceDirect PII, Springer DOI suffix), DOI in the PDF metadata, title (with DOI if present) on the first pages, DOI on the first pages. A recognised file is renamed per AQ-11 and moved to `documents/`; title, authors and year missing from the record are filled from Crossref or the PDF metadata. A second copy of a document already in the run goes to `_inbox/already_in_study/`; a file not on the run’s list stays in the inbox (it may belong to another study). Every move is logged in `logs/download_log.csv`. |
+| AQ-22 | Closing the acquisition. At hand-over (1.6) every record still marked to download becomes “not retrieved”, with the reason, and `logs/bibliography.csv` is rebuilt from the downloaded records. Records not retrieved are counted in the PRISMA flow and reported in the paper’s limitations (WR-5). No document is added to the corpus after the close. |
+| AQ-23 | Publisher terms, as decided by the researcher on 19 December 2026 for personal, non-commercial research: Elsevier subscription articles the researcher downloads legitimately may be analysed by the system; Springer Nature text-and-data-mining rights are assumed to be covered by the UdeA subscription. Downloaded full texts stay private in the researcher’s run folder and are never put in the repository (OP-10) or shared. |
 
 The screening counts (records found, duplicates removed, screened, excluded with reasons, included) must be kept so the writer agent can report them as a PRISMA-style flow.
 
@@ -137,7 +154,7 @@ Every document in the corpus must be read by the rules below and logged as actua
 
 | ID | Requirement |
 | --- | --- |
-| RD-1 | The corpus is the documents downloaded in step 1 (AQ-13). Every document must be processed and appear in the reading log; none may be skipped silently. |
+| RD-1 | The corpus is the documents in `documents/` when step 1 is closed (AQ-13, AQ-22). Every document must be processed and appear in the reading log; none may be skipped silently. |
 | RD-2 | A document of fewer than 35 pages must be read in full. The page count is the total number of pages of the file, including references and appendices. |
 | RD-3 | For a document of 35 pages or more, the agent must first review the table of contents (or headings), abstract, introduction and conclusions. |
 | RD-4 | It must then select the sections most relevant to each research question and read those sections in full. Keyword hits or isolated snippets do not count as reading. |
@@ -247,7 +264,7 @@ The researcher agent also uses the quartile and the document type when weighing 
 
 ## 13. Operation
 
-A run needs the human researcher only for step 0, then completes in the cloud with their computer off, keeping all its state in one run folder.
+A run needs the human researcher only for steps 0 and 1, then completes in the cloud with their computer off, keeping all its state in one run folder.
 
 ### 13.1 Run rules
 
@@ -257,15 +274,15 @@ A run needs the human researcher only for step 0, then completes in the cloud wi
 | OP-2 | Deterministic steps run as scripts, not model judgement: page counts, text extraction and OCR, quote matching (VR-3), citation-ID checks (RA-8, WR-3), duplicate merging (AQ-8), reference ranking (section 12) and building the output files. |
 | OP-3 | The researcher starts each run from a chat, on any device. A run cannot be a scheduled task, because the proxy sign-in needs the researcher. |
 | OP-4 | Sign-in happens in the agent’s cloud browser: the researcher types the credentials into a secure card or by taking control of the browser. The agents never ask for, see, store or type them. |
-| OP-5 | After step 0 no step may wait for the researcher. Any open choice uses the confirmed settings (section 3) and is recorded in the run report. |
-| OP-6 | All downloads happen in step 1, while the proxy session is active. |
+| OP-5 | After the hand-over (1.6) no step may wait for the researcher. Any open choice uses the confirmed settings (section 3) and is recorded in the run report. |
+| OP-6 | All downloads happen in step 1, before the hand-over; none happen during the unattended part of the run. |
 | OP-7 | Every file is written to the run folder (13.2), which persists after the session ends and is reachable from any device (IN-12). |
 | OP-8 | Progress is saved in `state.json` after each document, each verification batch and each step. Saying “resume” in the run’s chat continues from the last saved point without repeating or duplicating work. |
 | OP-9 | At the end, the coordinator writes the run report and sends the notification (IN-13) with a short summary and links to the deliverables. |
 | OP-10 | The system’s instructions and scripts are kept in the platform the researcher uses, with a provider-neutral copy in a version-controlled repository (GitHub). The repository holds only the system; the files of each review live in its run folder in Google Drive (IN-12), never in the repository. |
 | OP-11 | One-time setup before the first run: the researcher connects the SciSpace connector and the run-folder storage (IN-12) in the platform’s settings, and installs the system there. These connections persist across runs. |
 | OP-12 | Models are not fixed in this document. When the system is built for a provider, the builder selects that provider’s model for each agent; by default every agent uses the same model: the provider’s current mid-tier general model, with tool use, a long context window and the ability to read PDF pages as images (VR-3). The choice is recorded in run\_config.json. The reviewer still runs as a separate sub-agent with its own context (VR-1). |
-| OP-13 | A run has no fixed time limit. At step 0.5 the coordinator schedules a resume task. If the run stops before step 10 (usage quota exhausted, session ended, any interruption), the resume task starts a new session after the quota renews, reads run\_config.json and state.json from the run folder, and continues from the last saved point. Steps 2 to 10 need no sign-in, so they can resume unattended. If step 1 was interrupted, the resume continues with the documents already downloaded (AQ-10). The run report records each stop and resume with its time. |
+| OP-13 | A run has no fixed time limit. At step 0.5 the coordinator schedules a resume task. If the run stops before step 10 (usage quota exhausted, session ended, any interruption), the resume task starts a new session after the quota renews, reads run\_config.json and state.json from the run folder, and continues from the last saved point. Steps 2 to 10 need no sign-in, so they can resume unattended. Step 1 is resumed with the researcher; if the run stopped after the hand-over, nothing in step 1 is repeated. The run report records each stop and resume with its time. |
 
 ### 13.2 Run folder and files
 
@@ -275,10 +292,13 @@ One folder per run, named by date and topic (e.g. `2026-12-18_topic-short-name`)
 | --- | --- | --- |
 | `run_config.json` | Coordinator (0) | Confirmed inputs and settings, search strings, start time. |
 | `state.json` | Coordinator (all) | Current step; status of each document (pending, in progress, done); last saved point. |
-| `documents/` | Search agent (1) | Every included document, named per AQ-11 (AQ-13). |
+| `documents/` | Notebook, from the open-access route and the inbox (1) | Every downloaded document of the run, named per AQ-11 (AQ-13, AQ-21). |
+| `logs/download_log.csv` | Notebook (1) | One row per download, intake move and close (AQ-18, AQ-21, AQ-22). |
+| `logs/manual_download_list.md` and `.csv` | Notebook (1) | The documents still to download by hand, with links (AQ-19). |
+| `SOTA reviews/_inbox/` (outside the run folder, shared by all runs) | Researcher (1.4) | PDFs downloaded by hand, waiting for intake (AQ-21). |
 | `logs/search_log.csv` | Search agent (1) | One row per search (AQ-5) and the screening counts (AQ-6). |
-| `logs/bibliography.csv` | Search agent (1) | One row per document: authors, title, year, venue, DOI, document type, quartile, origin. |
-| `logs/screening.csv` | Search agent (1) | One row per screened record: decision, exclusion reason, relevance level, tentative question tags, rank and download status (AQ-17). |
+| `logs/bibliography.csv` | Notebook at the close (1.6) | One row per document: authors, title, year, venue, DOI, document type, quartile, origin. |
+| `logs/screening.csv` | Search agent and notebook (1) | One row per screened record: bibliographic data, link, decision, exclusion reason, relevance level, tentative question tags, rank, download status and route (AQ-17 to AQ-22). |
 | `logs/reading_log.csv` | Documentary agent (2) | The reading log (14.2). |
 | `evidence/entries.jsonl` | Documentary agent (2, 5) | One record per entry: entry ID, question ID, document, file page(s), printed page(s), verbatim quote, evidence statement, document type, quartile, status. |
 | `evidence/verdicts.jsonl` | Reviewer agent (3, 6) | One record per check: entry ID, round, quote pass or fail, relevance pass or fail, reason. |
@@ -297,9 +317,10 @@ The run never stops to ask: each failure below has a fixed response, recorded in
 
 | Situation | Required response |
 | --- | --- |
-| Proxy session expires | Stop using the databases; record the documents not retrieved; continue with what was downloaded (AQ-10). Never try to sign in again. |
-| A database shows a block, a CAPTCHA or a usage limit | Stop using that database, log it, continue with the others. Never attempt the CAPTCHA. |
-| Full text not available | Use an open-access version if one exists; otherwise record it as not retrieved. |
+| Proxy session expires during searching | Stop using the databases; record the searches not run; continue with the records found (AQ-10). Never try to sign in again. |
+| A site shows a block, a bot check, a CAPTCHA or a usage limit | Stop using that site, log it, continue with the others; for a download, the record goes to the manual list (AQ-20). Never attempt the CAPTCHA or disguise the system. |
+| Full text not available | Open-access copy if one exists; otherwise the manual list; if not downloaded by the close, not retrieved (AQ-22). |
+| A file in the inbox is not recognised | Leave it in the inbox and show it in the notebook; it is not part of the corpus (AQ-21). |
 | File unreadable or scanned | Apply RD-7. |
 | Session interrupted or context full | Resume from `state.json` (OP-8). |
 | A question has no accepted evidence | Report it as unanswered (EV-6, RA-6). |
@@ -307,7 +328,7 @@ The run never stops to ask: each failure below has a fixed response, recorded in
 | Any other ambiguity | Apply the confirmed settings or the stricter rule, and record the choice. |
 | Usage quota exhausted or session ends | Save state; the scheduled resume task continues the run (OP-13). |
 
-Two points must be checked in a pilot run before the full build: that documents downloaded in the cloud browser through the proxy reach the scripts and the run folder, and how long a UdeA proxy session stays active.
+The pilot of 19 December 2026 found that files downloaded in the agent’s cloud browser cannot reach the run folder and that publishers block automated subscription downloads; AQ-18 to AQ-22 are the result. Still to check in the next pilot: how long a UdeA proxy session stays active during searching.
 
 ## 14. Deliverables
 
@@ -371,17 +392,19 @@ The build is accepted when a test run on a small corpus, with at least one docum
 | AC-12 | A test with more than 100 candidate references produces exactly 100 or fewer, keeps every protected reference, and follows the mix and quartile rules of section 12. |
 | AC-13 | With scope (a), no grey literature or technical document appears in the evidence or the references. |
 | AC-14 | An interrupted run, resumed, completes without repeating or duplicating work. |
-| AC-15 | After step 0.6, the run reaches step 10 with no message waiting for the researcher, including when the proxy session is made to expire during step 1. |
+| AC-15 | After the hand-over (1.6), the run reaches step 10 with no message waiting for the researcher. A proxy session made to expire during searching is handled without asking (AQ-10). |
 | AC-16 | Every file of section 13.2 exists in the run folder, and every entry’s status history follows the allowed transitions. |
 | AC-17 | A scope (b) run shows at least 10 institutions in step 0.2, each with its website and the reason it is relevant, and every grey-literature document in the corpus comes from a confirmed institution’s public site. |
+| AC-18 | In a test inbox with a ScienceDirect file (`1-s2.0-<PII>-main.pdf`), a Springer file, a file renamed by the browser and a file from another study, the first three are recognised, renamed per AQ-11 and moved to `documents/`, and the fourth stays in the inbox. After the close, every record is downloaded or not retrieved, and the bibliography has one row per file in `documents/`. |
+| AC-19 | No request made by the system disguises it as a person’s browser, and no step asks for or types a credential (AQ-2, AQ-20). |
 
 ## 16. Confirmed rules
 
-Settings that change between runs are confirmed in the pre-run form (3.2). The human researcher confirmed every rule below on 18 December 2026; they are fixed for all runs and only change with a new version of the system.
+Settings that change between runs are confirmed in the pre-run form (3.2). The human researcher confirmed every rule below on 18 December 2026 (acquisition on 19 December 2026); they are fixed for all runs and only change with a new version of the system.
 
 | Area | Confirmed value | Where |
 | --- | --- | --- |
-| Acquisition | A separate search agent (confirmed) | Section 2 |
+| Acquisition | A separate search agent (confirmed); open access and public files automatic, subscription full texts downloaded by the researcher and taken in through the inbox, blocks never worked around (confirmed 19 December 2026) | Section 2, AQ-18 to AQ-23 |
 | Reading | Read in full below 35 pages, counting all pages of the file (confirmed); scan every page of unstructured long documents, then read the relevant parts (confirmed); OCR with flagged quotes checked against the page image (confirmed) | RD-2, RD-5, RD-7 |
 | Evidence | Normalise only line breaks, hyphenation, spaces and ligatures (confirmed); file page for verification plus printed page for citation (confirmed) | EV-2, EV-3 |
 | Verification | Programmatic quote match; relevance judged with surrounding text (confirmed) | VR-3, VR-4 |
