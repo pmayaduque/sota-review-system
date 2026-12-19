@@ -16,7 +16,7 @@ Part of **sota-review-system** (step 1, downloads). Runs in Google Colab, in Goo
 
 **Rules built in:** at most one download every few seconds; files already in Drive are skipped (safe to re-run); if the proxy session expires the batch stops instead of signing in again.
 
-**Note on Elsevier/ScienceDirect:** you may download these for your own reading. The review agents will not extract evidence from Elsevier subscription papers, because Elsevier only allows AI/text-mining use through its API."""))
+**Note on subscription papers:** they are downloaded through your UdeA access for your personal, non-commercial research. Keep them private in your Drive and keep the pauses between downloads: heavy automated downloading through the proxy can get UdeA's access suspended."""))
 cells.append(code("""# 1. Install the browser (about 1-2 minutes the first time)
 !pip -q install playwright requests
 !playwright install --with-deps chromium > /dev/null 2>&1
@@ -30,11 +30,11 @@ RUN_FOLDER = '/content/drive/MyDrive/SOTA reviews/2026-12-18_digital-product-pas
 # Up to 5 items: a DOI (10.xxxx/...) or an article link (Springer, ScienceDirect, other publishers).
 # Leave ITEMS empty to take the next 5 records marked 'to_download' in logs/screening.csv.
 ITEMS = [
-    '10.1007/s43615-025-00690-5',   # Springer, subscription
-    '10.1007/s44498-026-00029-9',   # Springer, open access
-    '10.1007/s43615-026-01102-y',   # Springer, open access
-    'https://www.sciencedirect.com/science/article/pii/S2949736126001429',  # ScienceDirect, open access
-    'https://www.sciencedirect.com/science/article/pii/S0969698926005102',  # ScienceDirect, subscription
+    '10.1007/s43615-025-00690-5',   # Springer, subscription (review paper, Circular Economy and Sustainability)
+    '10.1007/s41207-026-01096-x',   # Springer, subscription (Euro-Mediterranean J. for Environmental Integration)
+    'https://www.sciencedirect.com/science/article/pii/S0923474826000834',  # ScienceDirect, subscription (J. Engineering and Technology Management)
+    'https://www.sciencedirect.com/science/article/pii/S0969698926005102',  # ScienceDirect, subscription (J. Retailing and Consumer Services)
+    '10.1007/s44498-026-00029-9',   # Springer, open access (control: should always work)
 ]
 BATCH_SIZE = 5
 PAUSE_SECONDS = 5
