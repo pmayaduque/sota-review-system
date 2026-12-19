@@ -27,12 +27,17 @@ A provider-agnostic multi-agent system that produces a state-of-the-art review a
 | `docs/requirements.md` | Full system requirements (v2), the source of truth |
 | `docs/requirements.pdf` | Same requirements as PDF |
 | `docs/workflow.png` | Workflow diagram |
-| `agents/` | Agent instructions (to be built) |
-| `scripts/` | Deterministic scripts: quote matching, OCR, citation checks, reference ranking, output files (to be built) |
+| `AGENTS.md` | Entry point for any AI platform: what to read and the platform requirements |
+| `docs/data_formats.md` | Every file the agents exchange in a run folder |
+| `agents/` | Instructions for the six agents |
+| `scripts/` | Deterministic scripts: run state, PDF reading and OCR, quote matching, duplicates, download ranking, citation checks, reference selection, Excel/Word outputs and page check, run validation |
+| `templates/` | Pre-run form (step 0) and an example run_config.json |
+| `tests/` | Script tests, including the planted errors of AC-5 |
+| `platforms/claude/` | Claude adapter (SKILL.md) and `build_skill.sh` packaging script |
 | `CHANGELOG.md` | Version history |
 
 This repository holds only the system. The files of each review (downloaded documents, logs, deliverables) are stored in that review's run folder in Google Drive and never committed here, because downloaded documents are copyrighted.
 
 ## Status
 
-Requirements v2 are complete. Next: build the agents and scripts, then a pilot run.
+Requirements v2, the six agents and the scripts are built; the 21 script tests pass (`pytest tests/`). Next: install on the platform and run the pilot.

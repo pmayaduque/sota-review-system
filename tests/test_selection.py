@@ -1,0 +1,77 @@
+"""Download priority (AQ-17), duplicates (AQ-8) and reference selection (AC-12, RS-1 to RS-10)."""
+import dedupe
+import rank_downloads
+import select_references
+
+
+def rec(i, **kw):
+    base = {"record_id": f"r{i:03d}", "relevance": "high", "quartile": "Q2", "year": "2020",
+            "citations": "10", "document_type": "journal_article", "question_tags": "Q1", "decision": "included"}
+    base.update(kw)
+    return base
+
+
+def test_rank_limit_and_reserves():
+    recs = [rec(i) for i in range(150)]
+    recs += [rec(200 + i, document_type="technical_report", relevance="medium", quartile="") for i in range(40)]
+    recs += [rec(300 + i, document_type="review_article", relevance="medium") for i in range(20)]
+    chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
+    assert len(chosen) == 100
+    assert sum(r["document_type"] == "technical_report" for r in chosen) >= 20   # 20% grey reserve
+    assert sum(r["document_type"] == "review_article" for r in chosen) >= 10     # 10% review reserve
+    chosen_a = rank_downloads.select(recs, 100, "a", ["Q1"], 2026)
+    assert sum(r["document_type"] == "technical_report" for r in chosen_a) < 20
+
+
+def test_rank_safety_net_per_question():
+    recs = [rec(i) for i in range(120)]
+    recs += [rec(500 + i, relevance="medium", quartile="Q4", question_tags="Q2") for i in range(5)]
+    chosen = rank_downloads.select(recs, 100, "a", ["Q1", "Q2"], 2026)
+    assert len(chosen) == 100
+    assert sum("Q2" in r["question_tags"] for r in chosen) >= 3
+
+
+def test_rank_quartile_order():
+    recs = [rec(1, quartile="Q3"), rec(2, quartile="Q1"), rec(3, quartile="unranked"), rec(4, quartile="Q2")]
+    chosen = rank_downloads.select(recs, 2, "a", ["Q1"], 2026)
+    assert {r["record_id"] for r in chosen} == {"r002", "r004"}
+
+
+def test_dedupe_doi_and_title():
+    rows = [rec(1, doi="10.1/X", source="scopus", title="A"), rec(2, doi="10.1/x", source="google_scholar", title="A"),
+            rec(3, title="Same Title!", year="2020"), rec(4, title="same title", year="2020"),
+            rec(5, title="same title", year="2021")]
+    assert dedupe.dedupe(rows) == 2
+    assert rows[1]["exclusion_reason"] == "duplicate of r001"
+    assert rows[4]["decision"] == "included"
+
+
+def cand(i, cat="journal_article", q="Q2", entries=1):
+    return {"doc_id": f"d{i:03d}", "file_name": f"d{i:03d}.pdf", "category": cat, "quartile": q,
+            "year": 2020, "entries": entries}
+
+
+def test_references_cap_mix_and_protected():
+    cands = [cand(i, q="Q1" if i < 60 else "Q3") for i in range(130)]
+    cands += [cand(200 + i, cat="grey_literature", q="") for i in range(8)]
+    cands += [cand(300 + i, cat="book_chapter", q="") for i in range(3)]
+    protected = {"d129.pdf"}  # a Q3 paper that is the sole support of a statement
+    chosen, err = select_references.select(cands, protected, 100)
+    ids = {c["doc_id"] for c in chosen}
+    assert err is None and len(chosen) <= 100
+    assert "d129" in ids                                                     # RS-4
+    assert sum(c["category"] == "grey_literature" for c in chosen) >= 5      # RS-5
+    assert sum(c["category"] == "book_chapter" for c in chosen) == 3         # all, fewer than 5
+    assert all(f"d{i:03d}" in ids for i in range(60))                         # Q1 before Q3 (RS-6)
+
+
+def test_references_below_cap_are_all_kept_not_forced():
+    cands = [cand(i) for i in range(40)]
+    chosen, err = select_references.select(cands, set(), 100)
+    assert len(chosen) == 40 and err is None   # 100 is a maximum, not a target (RS-10)
+
+
+def test_references_protected_over_limit_stops():
+    cands = [cand(i) for i in range(120)]
+    chosen, err = select_references.select(cands, {c["file_name"] for c in cands}, 100)
+    assert err and "RS-4" in err

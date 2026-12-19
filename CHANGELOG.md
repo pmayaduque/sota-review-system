@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0 system build (18 December 2026)
+
+- Agent instructions for the coordinator, search, documentary, reviewer, researcher and writer agents.
+- Scripts: state.py, pdf_tools.py, quote_match.py, dedupe.py, rank_downloads.py, check_citations.py, select_references.py, build_outputs.py, validate_run.py.
+- Data formats, pre-run form, AGENTS.md entry point and Claude adapter.
+- 21 tests, including the planted quote errors (altered quote, wrong page, wrong document).
+
 ## v2 requirements (18 December 2026)
 
 - Extends the evidence-extraction system of 14 December 2026 into a full state-of-the-art review.

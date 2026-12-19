@@ -1,0 +1,24 @@
+---
+name: sota-review
+description: Run an unattended state-of-the-art literature review that ends in a review article. Use when the researcher asks to start, resume or check a state-of-the-art review run.
+---
+
+# State-of-the-art review (Claude adapter)
+
+This skill packages the provider-neutral system in this folder for Claude. The rules are in `docs/requirements.md` and the agents in `agents/`. This file only maps the platform capabilities (OP-1) to Claude's tools.
+
+You are the **coordinator**: follow `agents/coordinator.md` from step 0.1. To start another agent, launch a sub-agent and give it its agent file and the run folder paths. Never pass it your own reasoning: the reviewer, above all, must not see the documentary agent's reasoning (VR-1).
+
+| Capability | In Claude |
+| --- | --- |
+| Run folder storage (IN-12) | Google Drive connector. Keep a working copy in the session workspace for the scripts, and sync it to Drive after every step and after every document, so a resumed session can rebuild it (OP-13). |
+| Database sign-in (0.4) | Cloud browser. Open the three UdeA proxy addresses and have the researcher sign in through the browser's secure sign-in card, or by taking control. Never type credentials. |
+| SciSpace (AQ-15) | SciSpace connector |
+| Google Scholar (AQ-14) | Cloud browser, signed out |
+| Institution sites (AQ-12, AQ-16) | Web search and web fetch |
+| Scripts | Shell in the session workspace: `pip install -r requirements.txt`, then the commands in `scripts/` |
+| Resume task (OP-13) | A one-time scheduled task created at step 0.5 that says: "Resume the state-of-the-art review in run folder <path> with the sota-review skill." |
+| Notification (IN-13) | Gmail connector, sending to the researcher's own address |
+| Models (OP-12) | The same Claude Sonnet model for every agent, unless the researcher chooses otherwise at step 0.2 |
+
+Step 0.5 needs these advance authorisations: downloads, writing to Drive, creating the scheduled task, and sending the email.

@@ -1,0 +1,148 @@
+# Data formats
+
+Every file the agents exchange lives in the run folder (requirement 13.2). Agents never pass work to each other in conversation: the coordinator hands an agent the paths it needs, and the agent writes its outputs to the paths given here. JSON files are UTF-8. JSONL files hold one JSON object per line. CSV files are UTF-8 with a header row.
+
+`scripts/common.py` holds the same definitions in code; `scripts/validate_run.py` checks a run folder against them.
+
+## Run folder
+
+```
+<run-id>/                       e.g. 2026-12-18_topic-short-name
+  run_config.json
+  state.json
+  documents/                    every included document, named per AQ-11
+  logs/
+    search_log.csv
+    screening.csv
+    bibliography.csv
+    institutions.csv            scope (b) only
+    reading_log.csv
+  evidence/
+    entries.jsonl
+    verdicts.jsonl
+    corrections.jsonl
+  answers/
+    answers.md
+    answer_citations.json
+  paper/
+    paper.md
+    references.json
+    reference_selection.json
+  deliverables/
+    evidence_workbook.xlsx
+    answers.docx
+    paper.docx
+    run_report.md
+  run_report.md
+```
+
+## run_config.json (written at step 0.2, never changed afterwards)
+
+| Field | Type | Requirement |
+| --- | --- | --- |
+| `run_id` | string | 13.2 |
+| `created_at` | ISO 8601 datetime | |
+| `topic` | string | IN-1 |
+| `questions` | list of `{id, text}`, ids `Q1`, `Q2`, ... | IN-2 |
+| `scope` | `"a"` or `"b"` | IN-3 |
+| `sources` | list from `sciencedirect`, `scopus`, `springer`, `google_scholar`, `scispace`, `institutions` | IN-4 |
+| `search_strings` | list of `{source, string}` | IN-5 |
+| `download_permission` | `true` (required) | IN-6 |
+| `time_window` | `{from_year, to_year}` (required, no default) | IN-7 |
+| `languages` | list of ISO 639-1 codes | IN-8 |
+| `max_downloads` | integer, default 100 | IN-9 |
+| `institutions` | list of institution ids confirmed in step 0.2 (scope b) | IN-10, AQ-16 |
+| `citation_style` | string, default `"APA 7"` | IN-11 |
+| `run_folder` | storage location | IN-12 |
+| `notify_email` | string | IN-13 |
+| `review_answers_first` | boolean, default `false` | IN-14 |
+| `max_pages` | integer, default 30 | IN-15 |
+| `models` | object, agent name to model id | OP-12 |
+| `system_version` | git commit of this repository | 0.6 |
+| `readiness` | list of `{check, passed, detail}` | 0.6 |
+
+## state.json (rewritten after every unit of work)
+
+```json
+{
+  "step": 2,
+  "step_status": "in_progress",
+  "documents": {"Smith_2021_circular-supply.pdf": "done"},
+  "verification_round": 1,
+  "stops": [{"at": "2026-12-19T02:14:00-05:00", "reason": "quota", "resumed_at": "..."}],
+  "updated_at": "2026-12-19T02:14:00-05:00"
+}
+```
+
+`step` is 0 to 10 (section 4). `step_status` is `pending`, `in_progress` or `done`. Document status is `pending`, `in_progress` or `done`.
+
+## logs/search_log.csv (AQ-5)
+
+`search_id, source, search_string, filters, run_at, hits`
+
+## logs/screening.csv (AQ-6, AQ-17)
+
+`record_id, source, title, year, doi, document_type, quartile, citations, decision, exclusion_reason, relevance, question_tags, rank, download_status, file_name`
+
+- `decision`: `included` or `excluded` (duplicates merged per AQ-8 are `excluded` with reason `duplicate of <record_id>`)
+- `quartile`: SJR quartile of the journal (RS-3), `unranked`, or empty for non-journal types
+- `citations`: citation count shown by the source, for citations per year (AQ-17)
+- `relevance`: `high` or `medium` (included records only)
+- `question_tags`: tentative tags separated by `;`, e.g. `Q1;Q3`
+- `download_status`: `to_download` or `included_not_downloaded` (set by `rank_downloads.py`), then `downloaded` or `not_retrieved` (set by the search agent)
+- `file_name`: name in `documents/` once downloaded
+
+## logs/bibliography.csv (AQ-7)
+
+`doc_id, file_name, authors, title, year, venue, doi, document_type, quartile, citations, origin, open_access`
+
+- `document_type`: `journal_article`, `conference_paper`, `book_chapter`, `review_article`, `white_paper`, `technical_report`, `other`
+- `quartile`: `Q1`, `Q2`, `Q3`, `Q4` or `unranked` (SJR, RS-3); empty for non-journal types
+- `origin`: `sciencedirect`, `scopus`, `springer`, `google_scholar`, `scispace` or an institution id
+
+## logs/institutions.csv (AQ-16)
+
+`institution_id, name, type, country, website, publications_page, relevance_reason, confirmed, documents_found`
+
+## logs/reading_log.csv (section 14.2)
+
+`file_name, origin, total_pages, reading_mode, pages_read, section_selection_reason, yielded_evidence, in_references, problems`
+
+- `reading_mode`: `full`, `sections`, `no_structure_full_scan` or `not_readable`
+- `pages_read`: file page ranges, e.g. `1-12;20-24`
+- `yielded_evidence`: per question, e.g. `Q1:yes;Q2:no`
+
+## evidence/entries.jsonl (sections 7 and 14.1)
+
+```json
+{"entry_id": "Q1-001", "question_id": "Q1", "file_name": "Smith_2021_circular-supply.pdf",
+ "file_pages": [7], "printed_pages": ["251"], "quote": "exact text", "evidence": "how the quote answers Q1",
+ "document_type": "journal_article", "quartile": "Q1", "ocr": false, "status": "submitted",
+ "history": [{"status": "submitted", "at": "..."}]}
+```
+
+The documentary agent writes entries with `status` `submitted`. Status changes only through `scripts/state.py set-status`, which enforces the allowed transitions:
+
+```
+submitted -> accepted | rejected
+rejected  -> fixed | deleted
+fixed     -> accepted | removed
+```
+
+`accepted`, `deleted` and `removed` are final. No entry may be added after the first verification starts (EV-8): `scripts/state.py add-entry` refuses once `verification_round` is 1 or more.
+
+## evidence/verdicts.jsonl (VR-5)
+
+`{"entry_id", "round": 1|2, "quote_check": "pass"|"fail", "quote_method": "script"|"visual", "relevance_check": "pass"|"fail", "reason": "..."}`
+
+## evidence/corrections.jsonl (CR-1)
+
+`{"entry_id", "action": "fix"|"delete", "changed": ["quote"|"file_pages"|"printed_pages"|"file_name"|"question_id"], "note": "..."}`
+
+## answers/answers.md (section 10)
+
+One `## Q1. <question>` heading per question, each with `### Descriptive` and `### Discussion`. Every claim cites entry ids in square brackets, e.g. `[Q1-004, Q1-011]`. A sentence that is the agent's own interpretation starts with `Interpretation:` or sits in a paragraph marked as such (RA-4).
+
+## paper/paper.md (section 11)
+
+Markdown with the eight parts as `#` / `##` headings: title, Abstract, Keywords, 1 Introduction, 2 Methodology, 3 Results, 4 Conclusions, References. In-text citations use `[@doc_id]` keys, which `scripts/build_outputs.py` turns into the confirmed citation style. `paper/references.json` lists the selected `doc_id`s with their bibliographic data.
