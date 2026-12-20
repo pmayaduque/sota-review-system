@@ -11,6 +11,7 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
   run_config.json
   state.json
   documents/                    every included document, named per AQ-11
+    _parts/                     page-range parts of files over 10 MB, for transfer only (AQ-26)
   logs/
     search_log.csv
     screening.csv
@@ -19,8 +20,20 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
     download_log.csv            downloads, intake moves, close (AQ-18 to AQ-22)
     manual_download_list.md     still to download by hand, with links (AQ-19)
     manual_download_list.csv
+    acquisition_summary.json    the notebook's report at hand-over (AQ-27)
+    ocr_applied.csv             documents whose text layer was replaced by OCR (RD-7)
+    sjr.csv                     the SJR table downloaded by the notebook (RS-11)
+    sjr_quartiles.csv           quartile per journal and how it was matched
+    budget.json                 usage estimate from plan_budget.py (OP-15)
     reading_log.csv
   evidence/
+    batches/                    one set per reading batch NN (OP-14):
+      docs_NN.json              the batch's documents
+      entries_NN.jsonl          quotes saved with reader.py add-quote (checked on save)
+      reading_NN.jsonl          reading-log rows saved with reader.py doc-done
+    review/                     one set per review batch (OP-14):
+      to_review_rR_NN.json      entries to check in round R, with the script's check 1
+      verdicts_rR_NN.jsonl      the reviewer's verdicts
     entries.jsonl
     verdicts.jsonl
     corrections.jsonl
@@ -62,6 +75,8 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 | `notify_email` | string | IN-13 |
 | `review_answers_first` | boolean, default `false` | IN-14 |
 | `max_pages` | integer, default 30 | IN-15 |
+| `max_parallel_agents` | integer, default 4 | IN-16, OP-15 |
+| `usage_window_tokens` | integer, default 1500000 (estimate) | IN-17, OP-15 |
 | `models` | object, agent name to model id | OP-12 |
 | `system_version` | git commit of this repository | 0.6 |
 | `readiness` | list of `{check, passed, detail}` | 0.6 |
@@ -89,7 +104,7 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 
 ## logs/screening.csv (AQ-6, AQ-17)
 
-`record_id, source, title, authors, year, venue, doi, url, document_type, quartile, citations, open_access, decision, exclusion_reason, relevance, question_tags, rank, download_status, download_route, download_note, file_name`
+`record_id, source, title, authors, year, venue, doi, url, document_type, quartile, citations, open_access, decision, exclusion_reason, relevance, question_tags, rank, download_status, download_route, download_note, file_name, issn, volume, issue, pages, oa_listed`
 
 - `authors`: `Surname, Given; Surname, Given` (the first surname names the file, AQ-11)
 - `url`: the publisher's article page (ScienceDirect `.../pii/<PII>`, Springer `.../article/<DOI>`), or for grey literature the public file; used for the UdeA link in the manual list and to recognise ScienceDirect files by PII
@@ -103,6 +118,8 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 - `download_route`: `open_access`, `public_site` or `researcher_manual`
 - `download_note`: where the file came from, how an inbox file was recognised, or why a free copy was not obtained
 - `file_name`: name in `documents/` once downloaded
+- `issn`, `volume`, `issue`, `pages`: from the database export or Crossref, for SJR matching (RS-11) and APA references (RS-12)
+- `oa_listed`: `yes` when a free copy is listed (Unpaywall, OpenAlex) but was not obtained: group B of the manual list (AQ-19)
 
 ## logs/download_log.csv (AQ-18 to AQ-22)
 
@@ -112,17 +129,17 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 
 ## logs/manual_download_list.csv (AQ-19)
 
-`rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, in rank order; rewritten every time the notebook runs. The `.md` file has the same list for reading on a phone.
+`group, rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, by group and rank; rewritten every time the notebook takes new files. Group `A`: subscription (UdeA link). Group `B`: free copy listed but not obtained (direct link, and what was tried). The `.md` file has the same list for reading on a phone.
 
 ## logs/bibliography.csv (AQ-7)
 
 Rebuilt by `acquire.py close` from the downloaded screening records, one row per file in `documents/`.
 
-`doc_id, file_name, authors, title, year, venue, doi, document_type, quartile, citations, origin, open_access`
+`doc_id, file_name, authors, title, year, venue, doi, document_type, quartile, citations, origin, open_access, issn, volume, issue, pages, url`
 
 - `document_type`: `journal_article`, `conference_paper`, `book_chapter`, `review_article`, `white_paper`, `technical_report`, `other`
 - `quartile`: `Q1`, `Q2`, `Q3`, `Q4` or `unranked` (SJR, RS-3); empty for non-journal types
-- `origin`: `sciencedirect`, `scopus`, `springer`, `google_scholar`, `scispace` or an institution id
+- `origin`: `sciencedirect`, `scopus`, `springer`, `google_scholar`, `scispace` or `institution:<institution id>`
 
 ## logs/institutions.csv (AQ-16)
 
@@ -134,6 +151,7 @@ Rebuilt by `acquire.py close` from the downloaded screening records, one row per
 
 - `reading_mode`: `full`, `sections`, `no_structure_full_scan` or `not_readable`
 - `pages_read`: file page ranges, e.g. `1-12;20-24`
+- `full` means every body page and every appendix with content was read; the reference list is not read (RD-9). Pages only skimmed are named in `problems`
 - `yielded_evidence`: per question, e.g. `Q1:yes;Q2:no`
 
 ## evidence/entries.jsonl (sections 7 and 14.1)

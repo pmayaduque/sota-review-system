@@ -1,5 +1,20 @@
 # Changelog
 
+## v4.0 lessons from the first full run (20 December 2026)
+
+After the first full run (topic "Digital product passport", 19–20 December 2026; the version used is kept in the branch `v3-piloto-dpp`):
+- **One notebook run (AQ-27).** The notebook downloads, then waits and takes each file the researcher sends to the inbox as it arrives, until Stop. The coordinator closes the acquisition; the researcher never runs it twice or runs a separate cell.
+- **Every inbox file accounted for (AQ-21, AQ-25).** Identification by the DOI printed on the first page before the title; a short title no longer captures longer ones. Every file is reported; `logs/acquisition_summary.json`.
+- **More open-access routes, two-group list (AQ-18, AQ-19).** Landing pages of repositories and publishers are searched for their PDF link (`citation_pdf_url`). The manual list separates A, subscription, from B, free copy listed but not obtained.
+- **Readable and transferable files (AQ-26, RD-7).** Garbled or missing text layers are detected and sent to OCR; files over 10 MB are compressed and, if needed, transferred in parts and rebuilt (`acquire.py prepare-file`, `join-parts`).
+- **Clean body text (RD-9).** `pdf_tools.py clean` and `reader.py text` remove running headers, footers and the reference list; "full reading" means the body and appendices with content.
+- **Quote checks (EV-2, EV-3, EV-9).** Soft hyphens at line ends are joined; a quote across a page break is matched with the headers between the pages removed; OCR quotes missing from a garbled text layer go to the visual check; quotes are checked when saved (`reader.py add-quote`).
+- **Parallel work with saved progress (OP-14, RD-8).** `reader.py` (batches, add-quote, doc-done, status, merge) and `review.py` (batches, apply): each agent writes only its batch files; a stopped agent resumes at its next unfinished document.
+- **Usage budget and pause (IN-16, IN-17, OP-13, OP-15, OP-16).** At most 4 agents at a time; `plan_budget.py` estimates the usage windows a run needs; at a usage-limit stop the run tells the researcher and waits for their request to restart, never resuming on its own.
+- **Quartiles and APA (RS-11, RS-12).** The notebook downloads the SJR table; `sjr_lookup.py` matches by ISSN, then title. References carry volume, issue, pages and URL; authors with initials; capitalised titles in sentence case.
+- Validation accepts the `institution:<id>` origin of grey literature.
+- Requirements v4, all agent files, data formats, pre-run form and config template updated; tests 27 → 42.
+
 ## v3.2 record exports (19 December 2026)
 
 - AQ-24: records come from export files the researcher makes, starting from the library entry point. In the pilot, Scopus's old results page (`/results/results.uri`, a direct address built by the agent) did not export or email through the UdeA proxy; the current interface reached from the Scopus home page did. Reading results page by page in the browser proved far too costly. Search agent and coordinator updated.

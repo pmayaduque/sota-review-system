@@ -26,7 +26,9 @@ The coordinator asks these questions before anything else and writes the answers
 | IN-13 | End-of-run notification | Email to you | `notify_email` |
 | IN-14 | Review the answers before the article is written | No | `review_answers_first` |
 | IN-15 | Maximum article length | 30 pages without references (Word, single spacing, 12 pt) | `max_pages` |
+| IN-16 | Agents working at the same time | 4 | `max_parallel_agents` |
+| IN-17 | Usage window of the account (sub-agent tokens per 5 hours, estimated) | 1,500,000 | `usage_window_tokens` |
 
 ## Then
 
-0.2 confirm the proposals, 0.3 connections, 0.4 database sign-in, 0.5 permissions, 0.6 readiness check; then step 1: search and ranking (automatic), the download notebook, your downloads by hand into `SOTA reviews/_inbox`, intake, and the close and hand-over (see `agents/coordinator.md`).
+0.2 confirm the proposals, 0.3 connections, 0.4 database sign-in, hit check and the usage estimate, 0.5 permissions, 0.6 readiness check; then step 1: search and ranking (automatic), one run of the download notebook (it waits while you send your files to `SOTA reviews/_inbox`), and the hand-over (see `agents/coordinator.md`). If the account's usage limit is reached later, the run pauses, you are told, and it waits until you ask to restart.

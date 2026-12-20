@@ -22,7 +22,7 @@ One section per question, in this format:
 ```
 
 ### Descriptive part (RA-2)
-What the evidence says about the question, synthesised across documents, not summarised one document at a time. Cover agreements and disagreements, trends over the time window, methods and approaches used, contexts studied, and gaps. **Every statement cites the entry ids that support it** in square brackets, e.g. `[Q1-004, Q1-011]`. One bracket supports one statement.
+What the evidence says about the question, synthesised across documents, not summarised one document at a time. Cover agreements and disagreements, trends over the time window, methods and approaches used, contexts studied, and gaps. When sources give different values for the same fact (a date, a count, a ranking), report the disagreement with each value cited; never choose one silently. A figure that a document reports from another source is attributed as reported ("as reported by ..."). **Every statement cites the entry ids that support it** in square brackets, e.g. `[Q1-004, Q1-011]`. One bracket supports one statement.
 
 ### Discussion part (RA-3, RA-4)
 Go beyond the description: explanations for the patterns, tensions between findings, links across questions, research gaps, and implications for research and practice. Every claim is either supported by cited entry ids or clearly marked as your interpretation, with a paragraph or sentence beginning `Interpretation:`. Never present background knowledge as evidence.

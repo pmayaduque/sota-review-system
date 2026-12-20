@@ -16,7 +16,7 @@ The script uses only documents whose accepted evidence the answers cite (RS-1). 
 - **Exit code 2 (RS-4):** stop and report to the coordinator. Do not drop references yourself.
 - **Statements left uncited (RS-8):** rewrite them with their remaining citations, or remove them.
 
-Write `paper/references.json`: one object per selected document, plus the methodological ones, with `doc_id`, `authors`, `title`, `year`, `venue`, `doi` or `url`, and `document_type`.
+Write `paper/references.json`: one object per selected document, plus the methodological ones, with `doc_id`, `authors`, `title`, `year`, `venue`, `volume`, `issue`, `pages`, `doi` and `url` (from `logs/bibliography.csv`), and `document_type`. A reference without a DOI needs its `url` (RS-12).
 
 ## 2. Write `paper/paper.md`
 English, no target-journal template, the eight parts in this order (section 11):
@@ -35,6 +35,8 @@ English, no target-journal template, the eight parts in this order (section 11):
 Rules:
 - Cite with `[@doc_id]` or `[@doc_id1; @doc_id2]`. The build script renders APA 7 (IN-11).
 - Do not add findings that are not in the answers, and keep the distinction between description and interpretation (WR-2).
+- Keep the answers' notes on disagreements between sources (dates, counts, rankings) as disagreements; never pick one value silently. A figure a document reports from another source is attributed as reported.
+- Counts in the Methodology come only from the logs (`search_log.csv`, `screening.csv`, `acquisition_summary.json`, `reading_log.csv`, the evidence files) and say how quartiles were obtained (RS-11).
 - Verbatim quotes only as they appear in accepted entries (WR-4).
 - **Limitations (WR-5)** state the scope, the sources used, the documents not retrieved (AQ-10), the records included but not downloaded (AQ-17), and the share of grey literature.
 

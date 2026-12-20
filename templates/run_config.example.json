@@ -3,24 +3,59 @@
   "created_at": "2026-12-19T19:30:00-05:00",
   "topic": "Example topic",
   "questions": [
-    {"id": "Q1", "text": "Example research question one?"},
-    {"id": "Q2", "text": "Example research question two?"}
+    {
+      "id": "Q1",
+      "text": "Example research question one?"
+    },
+    {
+      "id": "Q2",
+      "text": "Example research question two?"
+    }
   ],
   "scope": "b",
-  "sources": ["sciencedirect", "scopus", "springer", "google_scholar", "scispace", "institutions"],
+  "sources": [
+    "sciencedirect",
+    "scopus",
+    "springer",
+    "google_scholar",
+    "scispace",
+    "institutions"
+  ],
   "search_strings": [
-    {"source": "scopus", "string": "TITLE-ABS-KEY(\"example term\" AND \"another term\")"}
+    {
+      "source": "scopus",
+      "string": "TITLE-ABS-KEY(\"example term\" AND \"another term\")"
+    }
   ],
   "download_permission": true,
-  "time_window": {"from_year": 2015, "to_year": 2025},
-  "languages": ["en", "es"],
+  "time_window": {
+    "from_year": 2015,
+    "to_year": 2025
+  },
+  "languages": [
+    "en",
+    "es"
+  ],
   "max_downloads": 100,
-  "institutions": ["inst01", "inst02", "inst03", "inst04", "inst05", "inst06", "inst07", "inst08", "inst09", "inst10"],
+  "institutions": [
+    "inst01",
+    "inst02",
+    "inst03",
+    "inst04",
+    "inst05",
+    "inst06",
+    "inst07",
+    "inst08",
+    "inst09",
+    "inst10"
+  ],
   "citation_style": "APA 7",
   "run_folder": "Google Drive: SOTA reviews/2026-12-19_example-topic",
   "notify_email": "researcher@example.org",
   "review_answers_first": false,
   "max_pages": 30,
+  "max_parallel_agents": 4,
+  "usage_window_tokens": 1500000,
   "models": {
     "coordinator": "provider mid-tier model",
     "search": "provider mid-tier model",

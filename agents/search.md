@@ -24,12 +24,13 @@ You build the document corpus: search, screen and rank, and prepare the download
 
 ### Getting the records: export files made by the researcher (AQ-24)
 Database records (with abstracts, DOIs, citations, document type, open access) come from **export files the researcher makes** in each database, never from reading result pages in the browser.
-1. Give the researcher, per database, the approved string and these steps. Always start from the **library's normal entry point**, never from a results address you build yourself: through the UdeA proxy, the old Scopus results page (`/results/results.uri?...`) does not export or email; the current interface (`/pages/search/publications?searchId=...`), reached by searching from the Scopus home page, does.
+1. Give the researcher, per database, the approved string, the entry link below (copy it exactly) and these steps. Always start from the **library's normal entry point**, never from a results address you build yourself: through the UdeA proxy, the old Scopus results page (`/results/results.uri?...`) does not export or email; the current interface (`/pages/search/publications?searchId=...`), reached by searching from the Scopus home page, does.
    - **Scopus:** open `https://login.udea.lookproxy.com/login?url=https://www.scopus.com/home.url`, Advanced document search, paste the string, then Select all, Export, CSV, all documents, with Citation information, Bibliographical information and Abstract & keywords.
    - **ScienceDirect:** open `https://login.udea.lookproxy.com/login?url=https://www.sciencedirect.com`, Advanced search, Title, abstract or author-specified keywords, years, then select all on each page (100 per page), Export, Export citation to text (with abstract). One file per page is fine.
    - The researcher saves the files to `SOTA reviews/_inbox`; a computer is more reliable than a phone for exports.
 2. Read the files from the storage, copy them to `logs/raw_exports/`, and log the number of records per file next to the database's hit count. A count that differs by a few records from the hit check is normal (new records are indexed); log both.
-3. Do not: click Export or Download yourself (a file in your browser cannot reach the run folder), read hundreds of results page by page (far too costly: thousands of characters per record), or rely on a database's "email results" unless the receiving address is the mailbox actually connected to the platform (check which account the email integration is connected to first).
+3. Do not: click Export or Download yourself (a file in your browser cannot reach the run folder), read or screen results page by page in the browser (far too costly: thousands of characters per record; screening always works on the export files), or use a database's "email results". Exports reach the system only through the inbox (AQ-24).
+4. Keep from the exports, for every record: ISSN, volume, issue and pages (Scopus: `ISSN`, `Volume`, `Issue`, `Page start`, `Page end`; ScienceDirect: `ISSN`, `volume`, `number`, `pages`). They are needed for the quartile (RS-11) and the APA references (RS-12).
 
 ### Searching
 - Scopus is the primary index. ScienceDirect and Springer Nature Link are for full texts and complementary searches. Google Scholar and SciSpace are complementary searches and sources of open-access full texts (AQ-4).
@@ -40,10 +41,11 @@ Database records (with abstracts, DOIs, citations, document type, open access) c
 - Apply the time window (IN-7) and languages (IN-8) as filters in every search.
 - Log every search in `logs/search_log.csv`: source, exact string, filters, date and time, hits (AQ-5).
 - SciSpace and the institutions' sites are searched directly (no export needed). Google Scholar has no export: collect only the first results of each string, and if its CAPTCHA appears, ask the researcher to solve it personally or skip it and log that.
+- **A source blocked in step 0.4** (a bot check that does not clear, or results not shown to the automated browser, as Springer Nature Link in the first run): do not try again during the run. Ask the researcher, still in step 0, to run the approved string in their own browser and export the results to the inbox if the database offers an export; otherwise log the source as not searched, with the reason. Decide this before step 1 starts, never during it.
 - Screening of many records may be split among sub-agents working on batch files; merge their decisions and check one decision per record.
 
 ### Screening (AQ-6)
-1. Put every record in `logs/screening.csv`: title, year, DOI, document type, journal SJR quartile (RS-3), citations.
+1. Put every record in `logs/screening.csv`: title, authors, year, venue, DOI, document type, citations, ISSN, volume, issue and pages. The quartile is assigned later from the SJR table (`sjr_lookup.py`, RS-11); leave it empty unless the export gives it.
 2. Run `python scripts/dedupe.py RUN` (AQ-8).
 3. Screen each remaining record on title and abstract against the topic, the questions and the scope. Mark it `included` or `excluded`, and give every exclusion a reason.
 4. For each included record, set `relevance` (`high` or `medium`) and tentative `question_tags` (e.g. `Q1;Q3`). The tags are estimates from title, abstract and keywords, not evidence (AQ-17).
@@ -53,12 +55,12 @@ Database records (with abstracts, DOIs, citations, document type, open access) c
 2. Run `python scripts/rank_downloads.py RUN`. It sets `to_download` for at most `max_downloads` records, by relevance, quartile, citations per year, type reserves and the per-question safety net (AQ-17). This rank also orders the manual list.
 3. Hand back to the coordinator. You do not download anything yourself.
 
-### Downloads (steps 1.3 to 1.6, done by the notebook and the researcher)
-You never download full texts in your own browser or workspace: files there cannot reach the run folder, and publishers block automated subscription downloads (AQ-18). The download notebook (`colab/download_batch.ipynb`, the code in `scripts/acquire.py`) does it:
-- **1.3** open-access copies (Unpaywall, OpenAlex) and public institution files, saved per AQ-11;
-- **1.4** the researcher downloads the subscription texts from the manual list (AQ-19) in their own browser and sends them to `SOTA reviews/_inbox`;
-- **1.5** intake: each inbox PDF is recognised, renamed and moved to `documents/` (AQ-21);
-- **1.6** close: every record still `to_download` becomes `not_retrieved` and `logs/bibliography.csv` is rebuilt from the downloaded records (AQ-22). Run `python scripts/acquire.py close RUN` if the notebook's last cell was not run.
+### Downloads (steps 1.3 to 1.6, done by the notebook, the researcher and the coordinator)
+You never download full texts in your own browser or workspace: files there cannot reach the run folder, and publishers block automated subscription downloads (AQ-18). The download notebook (`colab/download_batch.ipynb`, the code in `scripts/acquire.py`) runs **once** (AQ-27):
+- **1.3** open-access copies (Unpaywall, OpenAlex, and the PDF links declared by repository and publisher landing pages) and public institution files, saved per AQ-11; the SJR table; the manual list in two groups (AQ-19);
+- **1.4** the researcher downloads from the list in their own browser and sends the files to `SOTA reviews/_inbox`;
+- **1.5** while it runs, the notebook takes each inbox PDF as it arrives, recognises it (publisher file name, DOI, title), renames it, makes it readable and transferable (AQ-26) and reports it (AQ-25);
+- **1.6** the coordinator closes: every record still `to_download` becomes `not_retrieved` and `logs/bibliography.csv` is rebuilt (AQ-22).
 
 ### Failures (13.3)
 - **Proxy session expires:** stop using the databases; never try to sign in again; record the searches not run; continue with the records found (AQ-10).

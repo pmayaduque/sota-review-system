@@ -19,7 +19,7 @@ The platform must run a cloud session that keeps going with the researcher's com
 - a browser in which the researcher signs in personally
 - code execution (Python 3.11+)
 - persistent file storage for the run folder
-- a scheduler for the resume task
+- a scheduler for the check task
 - integrations for storage, email and SciSpace
 
 Choose the provider's current mid-tier general model for every agent (OP-12). It must support tool use, a long context and reading PDF pages as images.

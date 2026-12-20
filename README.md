@@ -24,14 +24,14 @@ A provider-agnostic multi-agent system that produces a state-of-the-art review a
 
 | Path | Content |
 | --- | --- |
-| `docs/requirements.md` | Full system requirements (v2), the source of truth |
+| `docs/requirements.md` | Full system requirements (v4), the source of truth |
 | `docs/requirements.pdf` | Same requirements as PDF |
 | `docs/workflow.png` | Workflow diagram |
 | `AGENTS.md` | Entry point for any AI platform: what to read and the platform requirements |
 | `docs/data_formats.md` | Every file the agents exchange in a run folder |
 | `agents/` | Instructions for the six agents |
-| `scripts/` | Deterministic scripts: run state, PDF reading and OCR, quote matching, duplicates, download ranking, acquisition (open access, intake of hand-downloaded files, closing), citation checks, reference selection, Excel/Word outputs and page check, run validation |
-| `colab/` | The download notebook for Google Colab (step 1): open-access downloads, the manual download list, and intake of the files the researcher downloads (built from `scripts/acquire.py` by `build_notebook.py`) |
+| `scripts/` | Deterministic scripts: run state, PDF reading, clean body text and OCR detection, parallel reading and review batches (`reader.py`, `review.py`), quote matching, duplicates, download ranking, acquisition (open access, intake, large files, closing), SJR quartiles, usage budget, citation checks, reference selection, Excel/Word outputs and page check, run validation |
+| `colab/` | The download notebook for Google Colab (step 1), run once: open-access downloads, the manual download list in two groups, and intake of the files the researcher sends while it runs (built from the scripts by `build_notebook.py`) |
 | `templates/` | Pre-run form (step 0) and an example run_config.json |
 | `tests/` | Script tests, including the planted errors of AC-5 |
 | `platforms/claude/` | Claude adapter (SKILL.md) and `build_skill.sh` packaging script |
@@ -41,4 +41,4 @@ This repository holds only the system. The files of each review (downloaded docu
 
 ## Status
 
-Requirements v2, the six agents and the scripts are built; the 21 script tests pass (`pytest tests/`). Next: install on the platform and run the pilot.
+Version 4 (20 December 2026), after the first full run on "Digital product passport" (kept in the branch `v3-piloto-dpp`). Requirements v4, the six agents and the scripts are built; the 42 script tests pass (`pytest tests/`). See `CHANGELOG.md`.
