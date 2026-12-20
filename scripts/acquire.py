@@ -129,6 +129,10 @@ def identify(path: Path, rows: list[dict], facts: dict | None = None) -> tuple[d
     for r in titled:
         if r in doi_hits:
             return r, "title and DOI on first pages"
+    if len(titled) > 1:  # a short title (e.g. "Digital product passport") is inside longer ones: keep the longest
+        titled.sort(key=lambda r: -len(norm_words(r["title"])))
+        if len(norm_words(titled[0]["title"])) > len(norm_words(titled[1]["title"])) + 10:
+            titled = titled[:1]
     if len(titled) == 1:
         return titled[0], "title on first pages"
     # 4. DOI on the first pages: the first one printed is the paper's own (cited DOIs come later)
@@ -140,7 +144,7 @@ def identify(path: Path, rows: list[dict], facts: dict | None = None) -> tuple[d
 def _title_on_page(title: str, page_words: str) -> bool:
     t = norm_words(title)
     words = t.split()
-    if len(words) < 3:
+    if len(words) < 4:
         return False
     if t in page_words:
         return True
