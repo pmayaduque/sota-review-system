@@ -87,7 +87,7 @@ Steps 0 and 1 are the only steps that need the researcher. Every operation that 
 
 Step 1, acquisition (section 5). The researcher stays reachable, but is needed only in 1.3 to 1.6:
 
-- **1.1 Search and screening.** The search agent searches, merges duplicates and screens titles and abstracts (AQ-5, AQ-6, AQ-8). Unattended; the researcher may step away.
+- **1.1 Search and screening.** The researcher exports the database results to the shared inbox, starting from the library entry point (AQ-24); the search agent merges them, removes duplicates and screens titles and abstracts (AQ-5, AQ-6, AQ-8). Unattended; the researcher may step away.
 - **1.2 Ranking.** A script ranks the included records and marks at most IN-9 of them to download (AQ-17).
 - **1.3 Automatic downloads.** The researcher runs the download notebook once (AQ-18): it gets the open-access copies and the public files of the institutions, and shows the manual download list (AQ-19).
 - **1.4 Downloads by hand.** The researcher downloads, in their own browser and signed in to UdeA, the documents of the list they choose, top of the list first, and sends the files to the shared inbox folder (AQ-21).
