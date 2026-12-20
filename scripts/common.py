@@ -159,8 +159,9 @@ def normalise(text: str) -> str:
     t = unicodedata.normalize("NFC", text)
     for lig, rep in LIGATURES.items():
         t = t.replace(lig, rep)
-    t = t.replace("\u00ad", "")  # soft hyphen is invisible line-break hyphenation
     t = t.replace("\r\n", "\n").replace("\r", "\n")
+    t = re.sub("\u00ad[ \t]*\n[ \t]*", "", t)  # soft hyphen at a line end joins the word: "inte\u00ad\ngration" -> "integration"
+    t = t.replace("\u00ad", "")  # any other soft hyphen is invisible
     # end-of-line hyphenation: "econo-\nmy" -> "economy" (only a hyphen directly before a line break)
     t = re.sub(r"(\w)[" + _HYPHENS + r"]\n[ \t]*(\w)", r"\1\2", t)
     t = re.sub(r"\s+", " ", t)  # line breaks, tabs, repeated spaces -> one space

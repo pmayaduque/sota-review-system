@@ -66,6 +66,8 @@ def check_entry(entry: dict, docs_dir: Path) -> dict:
         return {**res, "quote_check": "needs_visual", "reason": "OCR quote: confirm against page image (RD-7)"}
     if found:
         return {**res, "quote_check": "pass", "reason": ""}
+    if entry.get("ocr"):  # the text layer can be garbled (font-encoding fault); OCR quotes are checked on the page image
+        return {**res, "quote_check": "needs_visual", "reason": "OCR quote not in the text layer: confirm against page image (RD-7)"}
     # diagnose a wrong page: is the quote elsewhere in the same file?
     elsewhere = [i + 1 for i in range(doc.page_count)
                  if any(quote in v for v in page_variants(doc[i].get_text("text")))]
