@@ -60,7 +60,7 @@ def test_intake_recognises_by_file_name_metadata_and_title(tmp_path):
     assert set(moved) == {"R1", "R2", "R3"}
     assert moved["R1"]["renamed_to"] == "Garcia_2025_digital-product-passports-for-circular-textiles.pdf"
     assert moved["R2"]["renamed_to"] == "Muller_2024_blockchain-traceability-and-the-battery-passport.pdf"
-    assert moved["R3"]["how"] == "title and DOI on first pages"
+    assert moved["R3"]["how"] == "DOI on first page"
     assert [x["file"] for x in res["left_in_inbox"]] == ["other.pdf"]
     assert (inbox / "other.pdf").exists()
     rows = {r["record_id"]: r for r in read_csv(run_paths(run)["screening"])}
@@ -159,3 +159,87 @@ def test_open_access_downloads_and_never_retries_blocks(tmp_path, monkeypatch):
     rows = {r["record_id"]: r for r in read_csv(run_paths(run)["screening"])}
     assert rows["R2"]["download_route"] == "open_access"
     assert "HTTP 403" in rows["R1"]["download_note"] and rows["R1"]["download_status"] == "to_download"
+
+
+def test_short_title_does_not_capture_longer_titles(tmp_path):
+    """Pilot case: a record titled just "Digital product passport" must not swallow other papers."""
+    run = tmp_path / "run"
+    rows = [
+        {"record_id": "C1", "title": "Digital product passport", "authors": "Anon, A", "year": "2024",
+         "decision": "included", "download_status": "to_download", "doi": "10.1000/short"},
+        {"record_id": "C2", "title": "Digital product passports in construction: barriers and opportunities",
+         "authors": "Meda, Pedro", "year": "2024", "decision": "included", "download_status": "to_download",
+         "doi": "10.35490/ec3.2024.233"},
+        {"record_id": "C3", "title": "Ontology requirements for digital product passports in textiles",
+         "authors": "Robal, T", "year": "2026", "decision": "included", "download_status": "to_download"},
+    ]
+    write_csv(run_paths(run)["screening"], rows, CSV_COLUMNS["screening"])
+    inbox = tmp_path / "_inbox"
+    inbox.mkdir()
+    pdf(inbox / "a.pdf", "Digital product passports in construction: barriers and opportunities\n"
+                         "Pedro Meda\nDigital product passport (DPP) is introduced by the ESPR.")
+    pdf(inbox / "b.pdf", "Ontology requirements for digital product passports in textiles\nT. Robal\n"
+                         "The digital product passport aims to share data.")
+    res = acquire.intake(run, inbox)
+    got = {m["file"]: m["record_id"] for m in res["moved"]}
+    assert got == {"a.pdf": "C2", "b.pdf": "C3"}
+    assert res["left_in_inbox"] == []
+
+
+def test_landing_page_pdf_link_is_followed(tmp_path, monkeypatch):
+    """Pilot case #39: the repository answered with an HTML page; its citation_pdf_url gives the PDF."""
+    run, _ = setup_run(tmp_path)
+
+    class R:
+        def __init__(self, content=b"", status=200, ctype="application/pdf", text="", url=""):
+            self.content, self.status_code, self.text, self.url = content, status, text, url
+            self.headers = {"content-type": ctype}
+
+        def json(self):
+            return {}
+
+    def fake_get(url, email, **kw):
+        if "unpaywall" in url and "is.2023.55" in url:
+            return type("J", (), {"json": lambda self: {"oa_locations": [
+                {"url_for_landing_page": "https://run.example/handle/10362/1"}]}})()
+        if url == "https://run.example/handle/10362/1":
+            html = '<html><meta name="citation_pdf_url" content="https://run.example/bitstream/10362/1/a.pdf"></html>'
+            return R(content=html.encode(), ctype="text/html; charset=utf-8", text=html, url=url)
+        if url == "https://run.example/bitstream/10362/1/a.pdf":
+            return R(content=b"%PDF-1.5 repo copy")
+        return type("J", (), {"json": lambda self: {}})()
+
+    monkeypatch.setattr(acquire, "_get", fake_get)
+    monkeypatch.setattr(acquire.time, "sleep", lambda s: None)
+    out = acquire.open_access(run, "me@example.org", 0)
+    assert "Rossi_2023_governance-models-for-product-data-spaces.pdf" in out["downloaded"]
+
+
+def test_manual_list_has_two_groups(tmp_path):
+    run, _ = setup_run(tmp_path)
+    p = run_paths(run)
+    rows = read_csv(p["screening"])
+    for r in rows:
+        if r["record_id"] == "R3":
+            r["oa_listed"] = "yes"
+            r["download_note"] = "open-access copy listed but not obtained: run.example: HTTP 200, not a PDF"
+    write_csv(p["screening"], rows, CSV_COLUMNS["screening"])
+    ml = acquire.manual_list(run)
+    assert ml["group_A_subscription"] == 2 and ml["group_B_free_not_obtained"] == 1
+    text = p["manual_list"].read_text()
+    assert text.index("## A.") < text.index("## B.")
+    assert "UdeA:" not in text.split("## B.")[1]
+
+
+def test_large_file_split_and_rejoined_with_same_pages(tmp_path, monkeypatch):
+    run = tmp_path / "run"
+    docs = run_paths(run)["documents"]
+    docs.mkdir(parents=True)
+    pdf(docs / "Big_2025_x.pdf", "Digital product passports are piloted in many sectors. " * 20, pages=12)
+    monkeypatch.setattr(acquire, "TRANSFER_LIMIT_MB", 0.002)  # make the small test file "too large"
+    out = acquire.prepare_file(run, "Big_2025_x.pdf")
+    assert out["ocr"] == "not needed" and len(out["parts"]) > 1
+    (docs / "Big_2025_x.pdf").unlink()                       # what the workspace lacks after transfer
+    rebuilt = acquire.join_parts(run)["rebuilt"]
+    assert rebuilt[0]["pages"] == 12
+    assert pymupdf.open(docs / "Big_2025_x.pdf")[11].get_text().startswith("Body text")

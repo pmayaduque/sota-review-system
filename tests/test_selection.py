@@ -75,3 +75,23 @@ def test_references_protected_over_limit_stops():
     cands = [cand(i) for i in range(120)]
     chosen, err = select_references.select(cands, {c["file_name"] for c in cands}, 100)
     assert err and "RS-4" in err
+
+
+def test_sjr_lookup_by_issn_then_title(tmp_path):
+    import sjr_lookup
+    from common import CSV_COLUMNS, read_csv, run_paths, write_csv
+    run = tmp_path / "run"
+    p = run_paths(run)
+    (p["run"] / "logs").mkdir(parents=True)
+    p["sjr"].write_text('Rank;Sourceid;Title;Type;Issn;SJR;SJR Best Quartile\n'
+                        '1;19167;Journal of Cleaner Production;journal;"09596526, 18791786";2,0;Q1\n'
+                        '2;5;Sustainability (Switzerland);journal;"20711050";0,6;Q2\n', encoding="utf-8")
+    rows = [{"record_id": "A", "venue": "J Clean Prod", "issn": "0959-6526", "document_type": "journal_article"},
+            {"record_id": "B", "venue": "Sustainability (Switzerland)", "document_type": "review_article"},
+            {"record_id": "C", "venue": "Unknown Journal", "document_type": "journal_article"},
+            {"record_id": "D", "venue": "Some Conference", "document_type": "conference_paper"}]
+    write_csv(p["screening"], rows, CSV_COLUMNS["screening"])
+    out = sjr_lookup.assign(run, year="2025")
+    q = {r["record_id"]: r["quartile"] for r in read_csv(p["screening"])}
+    assert q == {"A": "Q1", "B": "Q2", "C": "unranked", "D": ""}
+    assert out["not_matched"] == ["Unknown Journal"]
