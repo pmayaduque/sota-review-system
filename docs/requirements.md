@@ -266,9 +266,9 @@ The paper cites at most 100 references; when there are more candidates, the writ
 | RS-7 | Within other types, rank by the number of accepted entries contributed, then by the issuing body’s standing (publisher, conference, organisation), then by recency. |
 | RS-8 | When a reference is dropped, the statements it supported keep their other citations; any statement left with none is reported to the human researcher. |
 | RS-9 | The methodology reports the final mix: number of references by document type and, for journal articles, by quartile. |
+| RS-10 | Using downloaded documents as references is desirable but not required. A document is cited only if it supports a statement in the article; downloaded documents that yield no accepted evidence, or whose evidence is not used in the answers, are not cited and are not forced in. They remain in the reading log with “In references: no”. The 100-reference limit is a maximum, not a target. |
 | RS-11 | The quartile is taken from the SJR table of the latest year, downloaded by the notebook (`logs/sjr.csv`), matched first by ISSN, then by exact journal title (`sjr_lookup.py`). How each journal was matched is logged in `logs/sjr_quartiles.csv`. If the table is not available, the quartile comes from a source that reproduces SJR, and the methodology says so. |
 | RS-12 | References are rendered in full APA 7: authors with initials, title in sentence case, journal with volume, issue and pages, and DOI or URL. Volume, issue, pages, ISSN and URL are recorded at screening or from Crossref (AQ-7). |
-| RS-10 | Using downloaded documents as references is desirable but not required. A document is cited only if it supports a statement in the article; downloaded documents that yield no accepted evidence, or whose evidence is not used in the answers, are not cited and are not forced in. They remain in the reading log with “In references: no”. The 100-reference limit is a maximum, not a target. |
 
 The researcher agent also uses the quartile and the document type when weighing evidence (RA-5); a quote is never rejected for coming from a lower quartile or from grey literature.
 
