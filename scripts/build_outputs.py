@@ -206,7 +206,14 @@ def apa_reference(ref: dict) -> str:
     lead = f"{authors.rstrip('.')}." if authors else ""
     parts = [f"{lead} ({year})." if lead else f"({year}).", f"{apa_title(ref.get('title', ''))}."]
     if ref.get("venue"):
-        parts.append(f"*{ref['venue']}*.")
+        src = f"*{ref['venue']}*"
+        if ref.get("volume"):
+            src += f", *{ref['volume']}*"
+            if ref.get("issue"):
+                src += f"({ref['issue']})"
+        if ref.get("pages"):
+            src += f", {str(ref['pages']).replace('-', '\u2013')}"
+        parts.append(src + ".")
     if ref.get("doi"):
         doi = ref["doi"].removeprefix("https://doi.org/")
         parts.append(f"https://doi.org/{doi}")

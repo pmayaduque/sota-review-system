@@ -95,3 +95,11 @@ def test_sjr_lookup_by_issn_then_title(tmp_path):
     q = {r["record_id"]: r["quartile"] for r in read_csv(p["screening"])}
     assert q == {"A": "Q1", "B": "Q2", "C": "unranked", "D": ""}
     assert out["not_matched"] == ["Unknown Journal"]
+
+
+def test_plan_budget_windows():
+    import plan_budget
+    e = plan_budget.estimate(80, 1250, 1_500_000, 4)
+    assert e["expected_entries"] == 1000 and e["windows_needed"] >= 3 and not e["fits_in_one_window"]
+    small = plan_budget.estimate(10, 150, 1_500_000, 4)
+    assert small["fits_in_one_window"]

@@ -102,3 +102,28 @@ def test_build_outputs_and_validate(run):
     p["report"].write_text("# Run report\n")
     res = validate_run.validate(run)
     assert any("reading log" in x for x in res)  # documents have no reading-log rows yet (AC-2)
+
+
+def test_apa_reference_format():
+    from build_outputs import apa_reference
+    r = apa_reference({"authors": "Lövdahl, Josefin; Hallstedt, Sophie I.; Chandima Ratnayake, R.M.", "year": 2023,
+                       "title": "IMPLICATIONS OF EU INSTRUMENTS: DIGITAL PRODUCT PASSPORT", "venue": "Journal X",
+                       "volume": "12", "issue": "3", "pages": "45-67", "doi": "https://doi.org/10.1/abc"})
+    assert r == ("Lövdahl, J., Hallstedt, S. I., & Chandima Ratnayake, R. M. (2023). Implications of EU instruments: "
+                 "Digital product passport. *Journal X*, *12*(3), 45\u201367. https://doi.org/10.1/abc")
+    org = apa_reference({"authors": "European Commission", "year": "", "title": "DPP FAQ", "url": "https://x.eu/a b.pdf"})
+    assert org.startswith("European Commission. (n.d.).") and org.endswith("https://x.eu/a%20b.pdf")
+
+
+def test_validate_accepts_institution_prefix(run):
+    import validate_run
+    from common import CSV_COLUMNS, read_csv, run_paths, write_csv
+    p = run_paths(run)
+    cfg = json.loads(p["config"].read_text()); cfg["scope"] = "b"; p["config"].write_text(json.dumps(cfg))
+    write_csv(p["institutions"], [{"institution_id": f"i{k}", "confirmed": "yes"} for k in range(10)],
+              CSV_COLUMNS["institutions"])
+    bib = read_csv(p["bibliography"])
+    bib.append({"doc_id": "G", "file_name": "G.pdf", "document_type": "technical_report", "origin": "institution:i3"})
+    write_csv(p["bibliography"], bib, CSV_COLUMNS["bibliography"])
+    probs = validate_run.validate(run) if hasattr(validate_run, "validate") else validate_run.check(run)
+    assert not any("G.pdf" in x for x in probs)
