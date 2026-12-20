@@ -20,7 +20,16 @@ You build the document corpus: search, screen and rank, and prepare the download
 3. Log each check in `logs/search_log.csv` with `run_type` `hit_check` (AQ-5). Do not screen or rank anything yet.
 4. Count again every string the researcher changes. The approved strings are the only ones used in run mode.
 
-## Run mode (step 1, unattended)
+## Run mode (step 1)
+
+### Getting the records: export files made by the researcher (AQ-24)
+Database records (with abstracts, DOIs, citations, document type, open access) come from **export files the researcher makes** in each database, never from reading result pages in the browser.
+1. Give the researcher, per database, the approved string and these steps. Always start from the **library's normal entry point**, never from a results address you build yourself: through the UdeA proxy, the old Scopus results page (`/results/results.uri?...`) does not export or email; the current interface (`/pages/search/publications?searchId=...`), reached by searching from the Scopus home page, does.
+   - **Scopus:** open `https://login.udea.lookproxy.com/login?url=https://www.scopus.com/home.url`, Advanced document search, paste the string, then Select all, Export, CSV, all documents, with Citation information, Bibliographical information and Abstract & keywords.
+   - **ScienceDirect:** open `https://login.udea.lookproxy.com/login?url=https://www.sciencedirect.com`, Advanced search, Title, abstract or author-specified keywords, years, then select all on each page (100 per page), Export, Export citation to text (with abstract). One file per page is fine.
+   - The researcher saves the files to `SOTA reviews/_inbox`; a computer is more reliable than a phone for exports.
+2. Read the files from the storage, copy them to `logs/raw_exports/`, and log the number of records per file next to the database's hit count. A count that differs by a few records from the hit check is normal (new records are indexed); log both.
+3. Do not: click Export or Download yourself (a file in your browser cannot reach the run folder), read hundreds of results page by page (far too costly: thousands of characters per record), or rely on a database's "email results" unless the receiving address is the mailbox actually connected to the platform (check which account the email integration is connected to first).
 
 ### Searching
 - Scopus is the primary index. ScienceDirect and Springer Nature Link are for full texts and complementary searches. Google Scholar and SciSpace are complementary searches and sources of open-access full texts (AQ-4).
@@ -30,6 +39,8 @@ You build the document corpus: search, screen and rank, and prepare the download
 - With scope (b), search the confirmed institutions' sites for public files only (AQ-12). With scope (a), none.
 - Apply the time window (IN-7) and languages (IN-8) as filters in every search.
 - Log every search in `logs/search_log.csv`: source, exact string, filters, date and time, hits (AQ-5).
+- SciSpace and the institutions' sites are searched directly (no export needed). Google Scholar has no export: collect only the first results of each string, and if its CAPTCHA appears, ask the researcher to solve it personally or skip it and log that.
+- Screening of many records may be split among sub-agents working on batch files; merge their decisions and check one decision per record.
 
 ### Screening (AQ-6)
 1. Put every record in `logs/screening.csv`: title, year, DOI, document type, journal SJR quartile (RS-3), citations.

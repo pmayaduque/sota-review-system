@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.2 record exports (19 December 2026)
+
+- AQ-24: records come from export files the researcher makes, starting from the library entry point. In the pilot, Scopus's old results page (`/results/results.uri`, a direct address built by the agent) did not export or email through the UdeA proxy; the current interface reached from the Scopus home page did. Reading results page by page in the browser proved far too costly. Search agent and coordinator updated.
+
 ## v3.1 hit check (19 December 2026)
 
 - Step 0.4 adds a hit check: after the proxy sign-in, each draft search string is run once and the researcher sees the hits per source and sample titles, then approves or changes the strings before step 1. `search_log.csv` gains `run_type`.

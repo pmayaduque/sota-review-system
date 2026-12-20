@@ -56,7 +56,7 @@ Fix every failure with the researcher present, or record their decision to drop 
 
 | Part | Who | You do |
 | --- | --- | --- |
-| 1.1 Search and screening | Search agent | Start it in run mode. Tell the researcher they may step away until the list is ready. |
+| 1.1 Search and screening | Search agent; researcher | Start it in run mode. Give the researcher the export steps of `agents/search.md` (AQ-24): starting from the library entry point, they export Scopus and ScienceDirect results to `SOTA reviews/_inbox`. Then the agent merges, deduplicates and screens. |
 | 1.2 Ranking | Search agent | It runs `rank_downloads.py`. Then tell the researcher how many documents are to download and ask them to run the notebook. |
 | 1.3 Automatic downloads | Researcher runs the notebook | The notebook gets the open-access and public files and shows the manual list with links. |
 | 1.4 Downloads by hand | Researcher | In their own browser, signed in to UdeA: they download from the list, top first, into one phone or computer folder, then send all the files to `SOTA reviews/_inbox`. |
