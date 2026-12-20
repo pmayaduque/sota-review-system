@@ -23,6 +23,7 @@ import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import normalise, read_jsonl, run_paths, write_jsonl  # noqa: E402
+from pdf_tools import clean_page, running_lines  # noqa: E402
 
 MIN_TEXT_CHARS = 40
 _HYPHEN_BREAK = re.compile(r"(\w)[-\u2010\u2011]\n[ \t]*(\w)")
@@ -60,6 +61,11 @@ def check_entry(entry: dict, docs_dir: Path) -> dict:
     if not quote:
         return {**res, "quote_check": "fail", "reason": "empty quote"}
     found = any(quote in v for v in page_variants(raw))
+    if not found and len(pages) > 1:
+        # a quote across a page break: running headers/footers sit between the halves (EV-3, RD-9)
+        running = running_lines([doc[i].get_text("text") for i in range(doc.page_count)])
+        joined = "\n".join(clean_page(doc[p - 1].get_text("text"), running) for p in pages)
+        found = any(quote in v for v in page_variants(joined))
     if not found and ("..." in entry["quote"] or "\u2026" in entry["quote"]):
         return {**res, "quote_check": "fail", "reason": "quote shortened with an ellipsis (EV-2)"}
     if found and entry.get("ocr"):
