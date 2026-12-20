@@ -61,7 +61,8 @@ def validate(run) -> list[str]:
         ids = {r["institution_id"] for r in inst}
         open_sources = {"sciencedirect", "scopus", "springer", "google_scholar", "scispace"}
         for b in grey:
-            if b.get("origin") not in ids and b.get("origin") not in open_sources:
+            origin = (b.get("origin") or "").removeprefix("institution:")  # acquire.py writes "institution:<id>"
+            if origin not in ids and origin not in open_sources:
                 probs.append(f"{b['file_name']}: grey literature not from a confirmed institution")
     sel = read_json(p["reference_selection"], default={})
     if sel and len(sel.get("selected", [])) + sel.get("methodological", 0) > 100:

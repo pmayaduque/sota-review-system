@@ -155,16 +155,63 @@ def apa_intext(ref: dict) -> str:
     return f"{who}, {ref.get('year') or 'n.d.'}"
 
 
+def _initials(given: str) -> str:
+    out = []
+    for part in re.split(r"[\s.]+", given.strip()):
+        if not part:
+            continue
+        sub = [x for x in part.split("-") if x]
+        out.append("-".join(x[0].upper() + "." for x in sub if x[0].isalpha()) or part)
+    return " ".join(o for o in out if o)
+
+
+def apa_authors(authors: str) -> str:
+    """'Surname, Given; Surname2, Given2' -> 'Surname, G., & Surname2, G.' (APA 7, up to 20 authors)."""
+    names = [a.strip() for a in authors.split(";") if a.strip()]
+    if not names:
+        return ""
+    if len(names) == 1 and "," not in names[0]:
+        return names[0]  # organisation as author
+    fmt = []
+    for n in names:
+        if "," in n:
+            sur, given = n.split(",", 1)
+            ini = _initials(given)
+            fmt.append(f"{sur.strip()}, {ini}" if ini else sur.strip())
+        else:
+            fmt.append(n)
+    if len(fmt) > 20:
+        fmt = fmt[:19] + ["... " + fmt[-1]]
+        return ", ".join(fmt)
+    if len(fmt) == 1:
+        return fmt[0]
+    return ", ".join(fmt[:-1]) + ", & " + fmt[-1]
+
+
+def apa_title(title: str) -> str:
+    """Titles stored in capitals are put in sentence case; others are left as published."""
+    t = title.strip().rstrip(".")
+    letters = [c for c in t if c.isalpha()]
+    if letters and sum(c.isupper() for c in letters) / len(letters) > 0.8:
+        t = t.lower()
+        t = re.sub(r"(^|[:?!]\s+|\u2013\s+|\u2014\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), t)
+        for ac in ("eu", "dpp", "dpps", "dlt", "ict", "esg", "rfid", "nfc", "iot", "ai", "bim", "lca"):
+            t = re.sub(rf"\b{ac}\b", ac.upper().replace("DPPS", "DPPs"), t)
+    return t
+
+
 def apa_reference(ref: dict) -> str:
-    authors = ref.get("authors") or ref.get("organisation") or ""
-    parts = [f"{authors} ({ref.get('year') or 'n.d.'}).", f"{ref.get('title', '').rstrip('.')}."]
+    authors = apa_authors(ref.get("authors") or "") or ref.get("organisation") or ""
+    year = ref.get("year") or "n.d."
+    lead = f"{authors.rstrip('.')}." if authors else ""
+    parts = [f"{lead} ({year})." if lead else f"({year}).", f"{apa_title(ref.get('title', ''))}."]
     if ref.get("venue"):
         parts.append(f"*{ref['venue']}*.")
     if ref.get("doi"):
         doi = ref["doi"].removeprefix("https://doi.org/")
         parts.append(f"https://doi.org/{doi}")
     elif ref.get("url"):
-        parts.append(ref["url"])
+        parts.append(ref["url"].replace(" ", "%20"))
     return " ".join(x for x in parts if x.strip(" .()"))
 
 
