@@ -346,13 +346,16 @@ def links(row: dict) -> tuple[str, str]:
     doi = clean_doi(row.get("doi", ""))
     doi_link = f"https://doi.org/{doi}" if doi else ""
     url = row.get("url") or ""
-    if urlparse(url).netloc.lower() in PROXY_HOSTS:
+    host = urlparse(url).netloc.lower()
+    if host in PROXY_HOSTS and host != "www.scopus.com":
         return PROXY_LOGIN + url, doi_link or url
     if doi.startswith("10.1016/"):
         return PROXY_LOGIN + "https://www.sciencedirect.com/search?qs=" + quote(doi), doi_link
     if doi.startswith("10.1007/"):
         kind = "chapter" if row.get("document_type") in {"book_chapter", "conference_paper"} else "article"
         return PROXY_LOGIN + f"https://link.springer.com/{kind}/" + doi, doi_link
+    if host == "www.scopus.com":  # the Scopus record page links to the full text
+        return PROXY_LOGIN + url, doi_link or url
     return "", doi_link or url
 
 

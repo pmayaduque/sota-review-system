@@ -28,19 +28,13 @@ Part of **sota-review-system**. Runs in Google Colab, in Google's cloud. It neve
 from google.colab import drive
 drive.mount('/content/drive')"""),
          code("""# 3. Settings
-RUN_FOLDER = '/content/drive/MyDrive/SOTA reviews/2026-12-18_digital-product-passport'  # the study
+RUN_FOLDER = '/content/drive/MyDrive/SOTA reviews/2026-12-19_digital-product-passport'  # the study
 INBOX_FOLDER = '/content/drive/MyDrive/SOTA reviews/_inbox'   # where you send the PDFs from the phone
 EMAIL = 'pmayaduque@gmail.com'   # Unpaywall and OpenAlex ask for a contact address
 PAUSE_SECONDS = 3                # pause between downloads
 
 # Only for a test: used when the study has no logs/screening.csv yet (the search agent writes it).
-PILOT_ITEMS = [
-    '10.1007/s43615-025-00690-5',
-    '10.1007/s41207-026-01096-x',
-    'https://www.sciencedirect.com/science/article/pii/S0923474826000834',
-    'https://www.sciencedirect.com/science/article/pii/S0969698926005102',
-    '10.1007/s44498-026-00029-9',   # open access: should download by itself
-]"""),
+PILOT_ITEMS = []   # e.g. ['10.1007/s43615-025-00690-5', 'https://www.sciencedirect.com/science/article/pii/...']"""),
          code("%%writefile /content/sota/common.py\n" + (ROOT / "scripts/common.py").read_text()),
          code("%%writefile /content/sota/acquire.py\n" + (ROOT / "scripts/acquire.py").read_text()),
          code(r"""# 4. Run: open access, your files, what is left
