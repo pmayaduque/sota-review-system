@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.1 retry and open-access rules (22 December 2026)
+
+Found in the first run with the v3 acquisition: the download helper stopped using ScienceDirect after one bot-check response, and it declared records "no open-access copy" after checking only Unpaywall and OpenAlex, although the researcher then obtained most of them through the UdeA proxy and open-access pages (Springer, Wiley, Zenodo, ResearchGate).
+- AQ-20: a first block is not final; at least a second attempt (after a pause, fresh load, another legitimate route) before a record goes to the manual list or a publisher is dropped. Second attempts are never a way round a check.
+- New AQ-24: the full open-access check (six routes) before any record is put on the manual list or marked not retrieved, with the routes tried written in `download_note`.
+- New AC-20; failure table 13.3, `agents/search.md` and `agents/coordinator.md` updated. `docs/requirements.pdf` is not regenerated yet.
+
 ## v3 acquisition (19 December 2026)
 
 After the pilot showed that publishers block automated subscription downloads (Springer bot check, ScienceDirect refusal to automated agents) and that files in the agent's cloud browser cannot reach the run folder:

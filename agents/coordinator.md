@@ -61,7 +61,7 @@ Fix every failure with the researcher present, or record their decision to drop 
 | 1.5 Intake | Researcher runs the notebook again | Files are recognised, renamed and moved to `documents/`. Show the researcher the counts (`python scripts/acquire.py status RUN --inbox INBOX`) and any inbox file not recognised. 1.4 and 1.5 can be repeated. |
 | 1.6 Close and hand-over | You, with the researcher | When the researcher says they have finished, run `python scripts/acquire.py close RUN` (or they run the notebook's last cell). Check that every file in `documents/` has one row in `logs/bibliography.csv`, report downloaded and not-retrieved counts, run `state.py step RUN 1 done`, and tell the researcher they can leave. |
 
-Never download full texts yourself, never ask for credentials, and never work around a block (AQ-18, AQ-20).
+Never download full texts yourself, never ask for credentials, and never work around a block (AQ-18, AQ-20). A first block is not final: before a record goes to the manual list, check that at least a second attempt was made (after a pause, by another legitimate route) and that the full open-access check of AQ-24 was done and written in `download_note`. If not, send the record back for that check. Do not accept "blocked" or "no open-access copy" without it.
 
 ## Steps 2 to 10 (section 4, unattended)
 
