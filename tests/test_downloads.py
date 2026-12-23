@@ -154,11 +154,7 @@ def test_missing_parts_are_reported(tmp_path):
     assert (tmp_path / "a.pdf.part01of02").exists()
 
 
-def test_manual_list_asks_for_the_first_ones_only(tmp_path):
+def test_manual_list_holds_every_missing_document(tmp_path):
     import acquire
     run = new_run(tmp_path)
-    (run / "run_config.json").write_text('{"max_manual_downloads": 1}')
-    items = acquire.manual_list(run)["items"]
-    assert sorted((i["record_id"], i["asked"]) for i in items) == [("R1", "optional"), ("R2", "yes"), ("R3", "optional")]
-    text = run_paths(run)["manual_list"].read_text()
-    assert text.index("Blockchain") < text.index("optional (2)") < text.index("Digital product")
+    assert [i["record_id"] for i in acquire.manual_list(run)["items"]] == ["R2", "R1", "R3"]

@@ -26,8 +26,7 @@ intake       Recognises each PDF in the shared inbox folder (publisher file name
              recognised with the reason (AQ-25). Files of other studies stay in the inbox.
 manual-list  Writes logs/manual_download_list.md and .csv in two groups (AQ-19): group A,
              subscription documents, with a UdeA proxy link; group B, documents with a free
-             copy listed that could not be obtained automatically, with the direct links. The first
-             `max_manual_downloads` by rank (IN-18) are asked for; the rest are optional.
+             copy listed that could not be obtained automatically, with the direct links.
 prepare-file Makes a document readable and transferable (RD-7, AQ-26): a missing or garbled
              text layer is replaced by OCR (logged in logs/ocr_applied.csv); a file over
              10 MB is compressed and, if still over, also saved as page-range parts in
@@ -54,7 +53,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CSV_COLUMNS, now, read_csv, read_json, run_paths, write_csv  # noqa: E402
+from common import CSV_COLUMNS, now, read_csv, run_paths, write_csv  # noqa: E402
 
 PROXY_LOGIN = "https://login.udea.lookproxy.com/login?url="
 PROXY_HOSTS = {"www.sciencedirect.com", "sciencedirect.com", "link.springer.com", "www.scopus.com"}
@@ -632,16 +631,15 @@ def _rank(r: dict) -> float:
 
 def manual_list(run: Path) -> dict:
     """Two groups (AQ-19): A, subscription documents (UdeA link); B, a free copy is listed but it
-    could not be obtained automatically (open the direct link, no proxy needed). The first
-    `max_manual_downloads` by rank (IN-18, default 20) are the ones asked for; the rest are optional."""
+    could not be obtained automatically (open the direct link, no proxy needed). Every
+    document still missing is listed, in rank order."""
     p, rows = _load(run)
-    limit = int((read_json(p["run"] / "run_config.json", default={}) or {}).get("max_manual_downloads") or 20)
     todo = sorted([r for r in rows if r.get("download_status") == "to_download"], key=_rank)
     items = []
     for r in todo:
         proxy, direct = links(r)
         group = "B" if r.get("oa_listed") == "yes" else "A"
-        items.append({"group": group, "asked": "yes" if len(items) < limit else "optional", "rank": r.get("rank", ""), "record_id": r["record_id"],
+        items.append({"group": group, "rank": r.get("rank", ""), "record_id": r["record_id"],
                       "title": r.get("title", ""), "authors": r.get("authors", ""), "year": r.get("year", ""),
                       "venue": r.get("venue", ""), "doi": r.get("doi", ""), "udea_link": proxy,
                       "doi_link": direct, "note": r.get("download_note", "")})
@@ -649,15 +647,14 @@ def manual_list(run: Path) -> dict:
     write_csv(p["manual_csv"], items, list(items[0].keys()) if items else ["record_id"])
     lines = [f"# Download by hand ({len(items)} documents, updated {now()})", "",
              "Download each PDF on your phone or computer and send the files to Drive > SOTA reviews > "
-             "_inbox, then write \"ready\" in the chat. You do not need to rename anything. "
-             f"The first {limit} by priority are listed first; the others are optional.", ""]
+             "_inbox, then write \"ready\" in the chat. You do not need to rename anything.", ""]
     heads = {"A": "## A. Subscription: open the UdeA link (signed in to the library)",
              "B": "## B. Free copy listed but not obtained automatically: open the DOI or repository link"}
-    for g, asked in (("A", "yes"), ("B", "yes"), ("A", "optional"), ("B", "optional")):
-        group = [it for it in items if it["group"] == g and it["asked"] == asked]
+    for g in ("A", "B"):
+        group = [it for it in items if it["group"] == g]
         if not group:
             continue
-        lines += [heads[g] + (" - optional" if asked == "optional" else "") + f" ({len(group)})", ""]
+        lines += [heads[g] + f" ({len(group)})", ""]
         for i, it in enumerate(group, 1):
             who = (it["authors"].split(";")[0] + " et al.") if ";" in it["authors"] else it["authors"]
             cite = ", ".join(x for x in [who, it["year"]] if x)

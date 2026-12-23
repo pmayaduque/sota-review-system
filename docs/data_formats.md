@@ -131,7 +131,7 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 
 ## logs/manual_download_list.csv (AQ-19)
 
-`group, asked, rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, by group and rank; rewritten after each intake. `asked`: `yes` for the first IN-18 by rank, otherwise `optional`. Group `A`: subscription (UdeA link). Group `B`: free copy listed but not obtained (direct link, and what was tried). The `.md` file has the same list for reading on a phone.
+`group, rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, by group and rank; rewritten after each intake. Group `A`: subscription (UdeA link). Group `B`: free copy listed but not obtained (direct link, and what was tried). The `.md` file has the same list for reading on a phone.
 
 ## logs/bibliography.csv (AQ-7)
 
