@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.1 retries, open-access check and SJR table (22 December 2026)
+
+Two changes prepared on v3 (branches `retry-and-open-access-rules` and `add-scimago-sjr-2025`), integrated into v4. In the first run with the v3 acquisition, the download helper stopped using ScienceDirect after one bot-check response and declared records "no open-access copy" after checking only Unpaywall and OpenAlex, although the researcher then obtained most of them.
+- **Second attempt after a block (AQ-20).** `acquire.py open-access` repeats each blocked request once, at least 60 seconds later; a site is dropped only after a second block. Every attempt is in `logs/download_log.csv`. Never a way round a check.
+- **Full open-access check (AQ-28; it was AQ-24 in the branch, a number v4 already used).** Six routes before the manual list. The notebook does 1 to 4 (new: publisher page, Crossref licences, title search in open archives); the search agent does 5 and 6 before the notebook starts and leaves its links in the new columns `oa_links` and `oa_checked`. Each copy is checked against its record. `download_note` names the routes tried and not tried.
+- **SJR table in the repository (RS-11).** `data/scimago/scimagojr_2025.csv` is the default for `sjr_lookup.py`; the notebook no longer tries to download it, because the site shows a bot check to scripts. The Claude skill package includes it.
+- New AC-24 (it was AC-20 in the branch) and AC-25; requirements PDF and notebook regenerated.
+
 ## v4.0 lessons from the first full run (20 December 2026)
 
 After the first full run (topic "Digital product passport", 19–20 December 2026; the version used is kept in the branch `v3-piloto-dpp`):

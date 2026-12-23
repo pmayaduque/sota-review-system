@@ -124,6 +124,12 @@ def test_record_known_only_by_link_gets_name_from_pdf_metadata(tmp_path):
     assert row["doi"] == "10.1016/j.jengtecman.2026.101900"
 
 
+def pdf_bytes(first_page: str) -> bytes:
+    doc = pymupdf.open()
+    doc.new_page().insert_textbox(pymupdf.Rect(50, 50, 550, 800), first_page + "\n" + "Body text of the paper. " * 40)
+    return doc.tobytes()
+
+
 class _Resp:
     def __init__(self, content=b"", js=None, status=200):
         self.content, self._js, self.status_code = content, js, status
@@ -132,7 +138,7 @@ class _Resp:
         return self._js
 
 
-def test_open_access_downloads_and_never_retries_blocks(tmp_path, monkeypatch):
+def test_open_access_downloads_and_tries_a_block_twice(tmp_path, monkeypatch):
     run, _ = setup_run(tmp_path)
     calls = []
 
@@ -145,17 +151,17 @@ def test_open_access_downloads_and_never_retries_blocks(tmp_path, monkeypatch):
         if "unpaywall" in url or "openalex" in url:
             return _Resp(js={})
         if url == "https://oa.example/p.pdf":
-            return _Resp(content=b"%PDF-1.7 fake")
+            return _Resp(content=pdf_bytes("Blockchain traceability and the battery passport"))
         if url == "https://blocked.example/x.pdf":
             return _Resp(content=b"<html>Just a moment</html>", status=403)
         return _Resp(js={})
 
     monkeypatch.setattr(acquire, "_get", fake_get)
     monkeypatch.setattr(acquire.time, "sleep", lambda s: None)
-    out = acquire.open_access(run, "me@example.org", 0)
+    out = acquire.open_access(run, "me@example.org", 0, 0)
     assert out["downloaded"] == ["Muller_2024_blockchain-traceability-and-the-battery-passport.pdf"]
     assert out["blocked"] == ["R1"] and out["not_found"] == ["R3"]
-    assert calls.count("https://blocked.example/x.pdf") == 1  # logged, not retried
+    assert calls.count("https://blocked.example/x.pdf") == 2  # a second attempt, never a third (AQ-20)
     rows = {r["record_id"]: r for r in read_csv(run_paths(run)["screening"])}
     assert rows["R2"]["download_route"] == "open_access"
     assert "HTTP 403" in rows["R1"]["download_note"] and rows["R1"]["download_status"] == "to_download"
@@ -200,18 +206,19 @@ def test_landing_page_pdf_link_is_followed(tmp_path, monkeypatch):
 
     def fake_get(url, email, **kw):
         if "unpaywall" in url and "is.2023.55" in url:
-            return type("J", (), {"json": lambda self: {"oa_locations": [
-                {"url_for_landing_page": "https://run.example/handle/10362/1"}]}})()
+            r = R()
+            r.json = lambda: {"oa_locations": [{"url_for_landing_page": "https://run.example/handle/10362/1"}]}
+            return r
         if url == "https://run.example/handle/10362/1":
             html = '<html><meta name="citation_pdf_url" content="https://run.example/bitstream/10362/1/a.pdf"></html>'
             return R(content=html.encode(), ctype="text/html; charset=utf-8", text=html, url=url)
         if url == "https://run.example/bitstream/10362/1/a.pdf":
-            return R(content=b"%PDF-1.5 repo copy")
-        return type("J", (), {"json": lambda self: {}})()
+            return R(content=pdf_bytes("Governance models for product data spaces in Europe"))
+        return R()
 
     monkeypatch.setattr(acquire, "_get", fake_get)
     monkeypatch.setattr(acquire.time, "sleep", lambda s: None)
-    out = acquire.open_access(run, "me@example.org", 0)
+    out = acquire.open_access(run, "me@example.org", 0, 0)
     assert "Rossi_2023_governance-models-for-product-data-spaces.pdf" in out["downloaded"]
 
 
@@ -243,3 +250,75 @@ def test_large_file_split_and_rejoined_with_same_pages(tmp_path, monkeypatch):
     rebuilt = acquire.join_parts(run)["rebuilt"]
     assert rebuilt[0]["pages"] == 12
     assert pymupdf.open(docs / "Big_2025_x.pdf")[11].get_text().startswith("Body text")
+
+
+def oa_run(tmp_path, monkeypatch, rows, answers):
+    """Run open_access on `rows`; `answers` maps part of an address to a response or a list of them."""
+    run = tmp_path / "run"
+    write_csv(run_paths(run)["screening"], rows, CSV_COLUMNS["screening"])
+    clock, calls = [0.0], []
+
+    def fake_get(url, email, **kw):
+        calls.append((url, clock[0]))
+        for part, a in answers.items():
+            if part in url:
+                return a.pop(0) if isinstance(a, list) else a
+        return _Resp(js={})
+
+    monkeypatch.setattr(acquire, "_get", fake_get)
+    monkeypatch.setattr(acquire.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(acquire.time, "monotonic", lambda: clock[0])
+    out = acquire.open_access(run, "me@example.org", 1, 60)
+    return out, {r["record_id"]: r for r in read_csv(run_paths(run)["screening"])}, calls, run
+
+
+def test_second_attempt_waits_and_can_succeed(tmp_path, monkeypatch):
+    out, rows, calls, run = oa_run(tmp_path, monkeypatch, [dict(ROWS[2], oa_links="https://repo.example/a.pdf", oa_checked="5;6")],
+                                   {"repo.example": [_Resp(b"Just a moment...", status=403), _Resp(pdf_bytes(ROWS[2]["title"]))]})
+    at = [t for u, t in calls if "repo.example" in u]
+    assert len(out["downloaded"]) == 1 and len(at) == 2 and at[1] - at[0] >= 60
+    log = [r["detail"] for r in read_csv(run_paths(run)["download_log"]) if r["action"] == "attempt"]
+    assert any("attempt 1" in d and "block" in d for d in log) and any("attempt 2" in d for d in log)
+
+
+def test_site_is_dropped_only_after_a_second_block(tmp_path, monkeypatch):
+    rows = [dict(ROWS[2], record_id=f"R{i}", doi=f"10.1109/x.{i}", url=f"https://pub.example/{i}") for i in range(4)]
+    out, got, calls, _ = oa_run(tmp_path, monkeypatch, rows, {"pub.example": _Resp(b"no", status=403)})
+    hits = [u for u, _ in calls if "pub.example" in u]
+    assert len(hits) == 5  # each record once, then one second attempt; the rest are not requested again
+    assert sorted(out["not_found"]) == ["R0", "R1", "R2", "R3"]
+    assert all(r["oa_listed"] == "no" for r in got.values())  # a blocked publisher page is not a free copy: group A
+    assert "site stopped" in got["R3"]["download_note"]
+
+
+def test_routes_tried_and_not_tried_are_named(tmp_path, monkeypatch):
+    out, rows, _, _ = oa_run(tmp_path, monkeypatch, [dict(ROWS[2], oa_checked="5")],
+                             {"zenodo": _Resp(status=500)})
+    note = rows["R3"]["download_note"]
+    assert note.startswith("no open-access copy found") and "4 title search" in note
+    assert "NOT tried: 6" in note and "zenodo.org: HTTP 500" in note
+
+
+def test_title_search_copy_is_checked_against_the_record(tmp_path, monkeypatch):
+    t = ROWS[2]["title"]
+    hit = _Resp(js={"hits": {"hits": [{"metadata": {"title": t}, "files": [
+        {"key": "a.pdf", "links": {"self": "https://files.example/a.pdf"}}]}]}})
+    out, rows, _, _ = oa_run(tmp_path / "a", monkeypatch, [dict(ROWS[2])],
+                             {"zenodo": hit, "files.example": _Resp(pdf_bytes(t))})
+    assert len(out["downloaded"]) == 1
+    out, rows, _, run = oa_run(tmp_path / "b", monkeypatch, [dict(ROWS[2])],
+                               {"zenodo": hit, "files.example": _Resp(pdf_bytes("Soil erosion in the Andes"))})
+    assert out["downloaded"] == [] and out["blocked"] == ["R3"]
+    assert "does not show this record" in rows["R3"]["download_note"] and not list((run / "documents").iterdir())
+
+
+def test_publisher_pdf_is_followed_only_when_the_page_declares_open_access(tmp_path, monkeypatch):
+    def page(extra):
+        r = _Resp(('<meta name="citation_pdf_url" content="https://pdf.example/a.pdf">' + extra).encode())
+        r.text, r.headers = r.content.decode(), {"content-type": "text/html"}
+        return r
+    row = dict(ROWS[2], url="https://pub.example/3")
+    for name, extra, n in (("closed", "", 0), ("open", '<a href="https://creativecommons.org/licenses/by/4.0/">', 1)):
+        out, _, _, _ = oa_run(tmp_path / name, monkeypatch, [row],
+                              {"pub.example": page(extra), "pdf.example": _Resp(pdf_bytes(row["title"]))})
+        assert len(out["downloaded"]) == n

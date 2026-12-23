@@ -52,7 +52,7 @@ CSV_COLUMNS = {
                   "document_type", "quartile", "citations", "open_access", "decision",
                   "exclusion_reason", "relevance", "question_tags", "rank", "download_status",
                   "download_route", "download_note", "file_name", "issn", "volume", "issue", "pages",
-                  "oa_listed"],
+                  "oa_listed", "oa_links", "oa_checked"],
     "download_log": ["time", "record_id", "action", "route", "file_name", "doi", "detail"],
     "bibliography": ["doc_id", "file_name", "authors", "title", "year", "venue", "doi",
                      "document_type", "quartile", "citations", "origin", "open_access",
