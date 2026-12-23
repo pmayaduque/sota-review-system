@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.2 downloader in place of the notebook (23 December 2026)
+
+The Colab notebook stopped with 34 of 100 files when the researcher's phone lost the session. The system is meant to be started and followed from a phone.
+- **Downloader (AQ-18, AQ-27).** `downloader/Code.gs`, a Google Apps Script installed once. A timer finds the coordinator's requests in the storage and gets the open copies, with the same routes, second attempt and honest identification as before (AQ-20, AQ-28). It tries the search agent's links first.
+- **Checking moves to the coordinator.** `scripts/downloads.py`: `request`, `collect` (checks each copy, names and files it, lists what to ask again) and `join`. A copy that is another document is not fetched twice.
+- **Files over 10 MB (AQ-26)** arrive as numbered parts of the identical file, also for files the researcher sends.
+- **Manual list (AQ-19, new IN-18).** The first 20 by rank are asked for; the rest are optional. The researcher writes "ready"; no notebook to watch or stop.
+- The notebook stays in `colab/` as a fallback. New AC-26 and AC-27; AC-20 reworded.
+
 ## v4.1 retries, open-access check and SJR table (22 December 2026)
 
 Two changes prepared on v3 (branches `retry-and-open-access-rules` and `add-scimago-sjr-2025`), integrated into v4. In the first run with the v3 acquisition, the download helper stopped using ScienceDirect after one bot-check response and declared records "no open-access copy" after checking only Unpaywall and OpenAlex, although the researcher then obtained most of them.

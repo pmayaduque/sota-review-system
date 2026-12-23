@@ -53,18 +53,14 @@ Database records (with abstracts, DOIs, citations, document type, open access) c
 ### Ranking (step 1.2)
 1. Fill, for every included record, the columns the downloads need: `authors` (`Surname, Given; Surname, Given`), `venue`, `doi`, `url` (the publisher's article page, e.g. `https://www.sciencedirect.com/science/article/pii/<PII>` or `https://link.springer.com/article/<DOI>`; for grey literature, the public file's address) and `open_access` (`yes`/`no`/empty) when the source shows it.
 2. Run `python scripts/rank_downloads.py RUN`. It sets `to_download` for at most `max_downloads` records, by relevance, quartile, citations per year, type reserves and the per-question safety net (AQ-17). This rank also orders the manual list.
-3. Check open-access routes 5 and 6 (AQ-28) for every `to_download` record that has a DOI or a title, before the notebook starts:
+3. Check open-access routes 5 and 6 (AQ-28) for every `to_download` record that has a DOI or a title, before the download request is made:
    - **5:** the record in SciSpace, and in Google Scholar ("All versions"), with few and spaced queries (AQ-14);
    - **6:** a web search of the exact title for institutional repositories, CORE and the authors' own pages.
-   Put the links to free, legal copies in `oa_links` (separated by `;`) and the routes really checked in `oa_checked` (`5;6`). If a route was blocked, leave it out and log it. Never list a shadow library. The notebook checks routes 1 to 4, downloads your links and verifies each file against its record.
+   Put the links to free, legal copies in `oa_links` (separated by `;`) and the routes really checked in `oa_checked` (`5;6`). If a route was blocked, leave it out and log it. Never list a shadow library. The downloader tries your links first, then routes 1 to 4; the coordinator verifies each file against its record.
 4. Hand back to the coordinator. You do not download anything yourself.
 
-### Downloads (steps 1.3 to 1.6, done by the notebook, the researcher and the coordinator)
-You never download full texts in your own browser or workspace: files there cannot reach the run folder, and publishers block automated subscription downloads (AQ-18). The download notebook (`colab/download_batch.ipynb`, the code in `scripts/acquire.py`) runs **once** (AQ-27):
-- **1.3** open-access copies (routes 1 to 4 of AQ-28 and the links you left in `oa_links`) and public institution files, saved per AQ-11, with a second attempt after any block (AQ-20); the manual list in two groups (AQ-19);
-- **1.4** the researcher downloads from the list in their own browser and sends the files to `SOTA reviews/_inbox`;
-- **1.5** while it runs, the notebook takes each inbox PDF as it arrives, recognises it (publisher file name, DOI, title), renames it, makes it readable and transferable (AQ-26) and reports it (AQ-25);
-- **1.6** the coordinator closes: every record still `to_download` becomes `not_retrieved` and `logs/bibliography.csv` is rebuilt (AQ-22).
+### Downloads (steps 1.3 to 1.6, done by the downloader, the researcher and the coordinator)
+You never download full texts in your own browser or workspace: files there cannot reach the run folder, and publishers block automated subscription downloads (AQ-18). The downloader (`downloader/Code.gs`) tries your `oa_links` first and then routes 1 to 4; the coordinator checks and files what arrives (AQ-27, AQ-28); the researcher downloads subscription texts by hand (AQ-19, AQ-21).
 
 ### Failures (13.3)
 - **Proxy session expires:** stop using the databases; never try to sign in again; record the searches not run; continue with the records found (AQ-10).
@@ -73,7 +69,7 @@ You never download full texts in your own browser or workspace: files there cann
 - Save progress after each record. The screening file is the record of what is done.
 
 ## Outputs
-`logs/search_log.csv`, `logs/screening.csv` (ranked, with links) and `logs/institutions.csv` (scope b). The notebook adds `documents/`, `logs/download_log.csv`, `logs/manual_download_list.md` and `logs/bibliography.csv`.
+`logs/search_log.csv`, `logs/screening.csv` (ranked, with links) and `logs/institutions.csv` (scope b). The coordinator adds `documents/`, `logs/download_log.csv`, `logs/manual_download_list.md` and `logs/bibliography.csv`.
 
 ## Done when
 Ranking: every included record is `to_download` or `included_not_downloaded`, with its links. After the close (1.6): every `to_download` record is `downloaded` or `not_retrieved`, and the screening counts add up: found = duplicates + excluded + included; included = downloaded + not retrieved + included_not_downloaded (AC-3).

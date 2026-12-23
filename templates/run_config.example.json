@@ -55,6 +55,7 @@
   "review_answers_first": false,
   "max_pages": 30,
   "max_parallel_agents": 4,
+  "max_manual_downloads": 20,
   "usage_window_tokens": 1500000,
   "models": {
     "coordinator": "provider mid-tier model",
