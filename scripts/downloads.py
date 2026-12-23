@@ -233,8 +233,13 @@ def collect(run: Path, result: Path, incoming: Path, accept: list[str] | None = 
                     continue
             content = f.read_bytes()
             public = it["route"] == 0
-            matches = public or it["record_id"] in accept or acquire.copy_matches(content, row, by_doi=it["route"] in {1, 2, 3})
-            if not matches and "-" + it["record_id"] not in accept and _worth_a_look(row, first := _first_page(content)):
+            # A public page often links other people's papers: a PDF taken from its links needs the look (AQ-28)
+            own = public and (it["file"]["name"].endswith(".html") or it["url"].split("?")[0] == row["url"].split("?")[0])
+            refused = "-" + it["record_id"] in accept
+            matches = not refused and (own or it["record_id"] in accept
+                                       or acquire.copy_matches(content, row, by_doi=it["route"] in {1, 2, 3}))
+            first = "" if matches or refused else _first_page(content)
+            if not matches and not refused and (public or _worth_a_look(row, first)):
                 out["check"].append({"record_id": it["record_id"], "title": row["title"], "authors": row["authors"],
                                      "file": str(f), "first_page": " ".join(first.split())[:900]})
                 continue

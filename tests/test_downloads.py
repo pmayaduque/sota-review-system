@@ -236,6 +236,20 @@ def test_a_retitled_preprint_is_never_accepted_on_its_looks_alone(tmp_path):
     assert acquire.author_words("Chen, Jun; Li, K.") == [["chen", "jun"], ["li"]]
 
 
+def test_a_file_linked_by_a_public_page_waits_for_the_look(tmp_path):
+    """First run: the PDF of an institution's page was a 1996 paper that the page cited."""
+    run, inc, res = new_run(tmp_path), tmp_path / "inc", tmp_path / "res.json"
+    inc.mkdir()
+    rows = read_csv(run_paths(run)["screening"])
+    rows[0].update(document_type="other", doi="", url="https://lab.org/post")
+    write_csv(run_paths(run)["screening"], rows, CSV_COLUMNS["screening"])
+    res.write_text(json.dumps({"state": "done", "items": [item("R1", route=0, routes=[0], url="https://uni.org/cited.pdf")]}))
+    for accept, key in ((None, "check"), (["-R1"], "retry")):
+        (inc / "R1.pdf").write_bytes(pdf_bytes("Gadgets and linear programming"))
+        out = downloads.collect(run, res, inc, accept)
+        assert [x if isinstance(x, str) else x["record_id"] for x in out[key]] == ["R1"]
+
+
 def test_search_records_join_the_screening_table_and_merge_with_published_versions(tmp_path):
     import dedupe
     run, d = new_run(tmp_path), tmp_path / "s"
