@@ -7,7 +7,7 @@ Records in logs/screening.csv with the same DOI, or (when there is no DOI) the s
 normalised title and year, are duplicates. The first record keeps its decision; the
 others become `excluded` with reason `duplicate of <record_id>`. A preprint and its published
 version (same title of five words or more, at most two years apart) are one record too: the
-published one is kept. The kept record receives the links to free copies of its duplicates.
+published one is kept. So are records of the same title when one source gives no DOI. The kept record receives the links to free copies of its duplicates.
 """
 from __future__ import annotations
 
@@ -50,8 +50,8 @@ def dedupe(rows: list[dict]) -> int:
             n += 1
         else:
             seen[k] = r["record_id"]
-    # a preprint and its published version
-    kept = [r for r in sorted(rows, key=lambda r: (_preprint(r), order(r)))
+    # a preprint and its published version, or a record that one source gives without its DOI
+    kept = [r for r in sorted(rows, key=lambda r: (_preprint(r), not r.get("doi"), order(r)))
             if not (r.get("exclusion_reason") or "").startswith("duplicate of")]
     titles: dict[str, dict] = {}
     for r in kept:
@@ -59,7 +59,7 @@ def dedupe(rows: list[dict]) -> int:
         if len(t.split()) < 5:
             continue
         first = titles.setdefault(t, r)
-        if first is not r and _preprint(r) and _near(first, r):
+        if first is not r and _near(first, r) and (_preprint(r) or not first.get("doi") or not r.get("doi")):
             r["decision"], r["exclusion_reason"] = "excluded", f"duplicate of {first['record_id']}"
             n += 1
     _pass_links(rows)

@@ -37,6 +37,14 @@ def test_rank_quartile_order():
     assert {r["record_id"] for r in chosen} == {"r002", "r004"}
 
 
+def test_dedupe_merges_a_record_without_doi_across_years():
+    t = "Evolving heuristics with large language models"
+    rows = [{"record_id": "A", "source": "scispace", "title": t, "year": "2024", "document_type": "journal_article"},
+            {"record_id": "B", "source": "scopus", "title": t, "year": "2025", "doi": "10.1/b", "document_type": "journal_article"},
+            {"record_id": "C", "source": "openalex", "title": t, "year": "2025", "doi": "10.1/c", "document_type": "journal_article"}]
+    assert dedupe.dedupe(rows) == 1 and rows[0]["exclusion_reason"] == "duplicate of B"  # C has its own DOI: kept
+
+
 def test_dedupe_doi_and_title():
     rows = [rec(1, doi="10.1/X", source="scopus", title="A"), rec(2, doi="10.1/x", source="google_scholar", title="A"),
             rec(3, title="Same Title!", year="2020"), rec(4, title="same title", year="2020"),
