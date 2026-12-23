@@ -1,8 +1,8 @@
 """Step 1 acquisition: open-access downloads, intake of the files the researcher downloads
-by hand, the manual download list, and closing the acquisition (section 5, AQ-18 to AQ-22).
+by hand, the manual download list, and closing the acquisition (section 5, AQ-18 to AQ-28).
 
 Usage:
-  python acquire.py open-access RUN_DIR --email EMAIL [--pause 3]
+  python acquire.py open-access RUN_DIR --email EMAIL [--pause 3] [--retry-wait 60]
   python acquire.py intake RUN_DIR --inbox INBOX_DIR [--email EMAIL]
   python acquire.py manual-list RUN_DIR
   python acquire.py status RUN_DIR [--inbox INBOX_DIR]
@@ -11,10 +11,14 @@ Usage:
   python acquire.py join-parts RUN_DIR             # rebuilds documents split for transfer
   python acquire.py summary RUN_DIR [--inbox INBOX_DIR]
 
-open-access  For every `to_download` record: a legal open-access PDF found through Unpaywall
-             or OpenAlex, or, for grey literature, the public file at the record's `url`.
-             Requests identify the system honestly; a block or bot check is logged, never
-             worked around (AQ-20). Needs internet access (runs in the Colab notebook).
+open-access  For every `to_download` record: a legal open-access PDF found by the routes of
+             AQ-28 (Unpaywall and OpenAlex, the publisher's page when it declares open access,
+             Crossref open licences, a title search in open archives, and the links the search
+             agent left in `oa_links`), or, for grey literature, the public file at `url`.
+             Each copy is checked against its record before it is filed. Requests identify the
+             system honestly; a block or bot check is logged and the same request is made once
+             more after at least 60 seconds, never worked around (AQ-20). Needs internet access
+             (runs in the Colab notebook).
 intake       Recognises each PDF in the shared inbox folder (publisher file name such as
              1-s2.0-<PII>-main.pdf, DOI in the PDF metadata, DOI printed on the first page,
              then the title on the first pages), renames it per AQ-11 and moves it to
@@ -53,7 +57,7 @@ from common import CSV_COLUMNS, now, read_csv, run_paths, write_csv  # noqa: E40
 
 PROXY_LOGIN = "https://login.udea.lookproxy.com/login?url="
 PROXY_HOSTS = {"www.sciencedirect.com", "sciencedirect.com", "link.springer.com", "www.scopus.com"}
-USER_AGENT = "sota-review-system/3 (research use; mailto:{email})"
+USER_AGENT = "sota-review-system/4 (research use; mailto:{email})"
 DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>]+)", re.I)
 PII_RE = re.compile(r"(S\d{7}[\dX]\d{7}[\dX])", re.I)  # S + ISSN + year + item + check
 
@@ -296,28 +300,23 @@ def _crossref(doi: str, email: str) -> dict:
         return {}
 
 
-def oa_candidates(doi: str, email: str) -> list[str]:
-    """Legal free copies: PDF links first, then landing pages (repositories, publisher OA pages,
-    author versions), which are searched for their PDF link (AQ-18)."""
+def oa_candidates(doi: str, email: str, errors: list | None = None) -> list[str]:
+    """Route 1. Legal free copies: PDF links first, then landing pages (repositories, publisher OA
+    pages, author versions), which are searched for their PDF link (AQ-18)."""
+    errors = errors if errors is not None else []
     pdfs, pages = [], []
-    try:
-        j = _get(f"https://api.unpaywall.org/v2/{quote(doi)}", email, params={"email": email}).json()
-        for loc in [j.get("best_oa_location")] + (j.get("oa_locations") or []):
-            if loc and loc.get("url_for_pdf"):
-                pdfs.append(loc["url_for_pdf"])
-            if loc and loc.get("url_for_landing_page"):
-                pages.append(loc["url_for_landing_page"])
-    except Exception:
-        pass
-    try:
-        j = _get("https://api.openalex.org/works/doi:" + doi, email, params={"mailto": email}).json()
-        for loc in [j.get("best_oa_location")] + (j.get("locations") or []):
-            if loc and loc.get("is_oa") and loc.get("pdf_url"):
-                pdfs.append(loc["pdf_url"])
-            if loc and loc.get("is_oa") and loc.get("landing_page_url"):
-                pages.append(loc["landing_page_url"])
-    except Exception:
-        pass
+    j = _json(f"https://api.unpaywall.org/v2/{quote(doi)}", email, errors, params={"email": email})
+    for loc in [j.get("best_oa_location")] + (j.get("oa_locations") or []):
+        if loc and loc.get("url_for_pdf"):
+            pdfs.append(loc["url_for_pdf"])
+        if loc and loc.get("url_for_landing_page"):
+            pages.append(loc["url_for_landing_page"])
+    j = _json("https://api.openalex.org/works/doi:" + doi, email, errors, params={"mailto": email})
+    for loc in [j.get("best_oa_location")] + (j.get("locations") or []):
+        if loc and loc.get("is_oa") and loc.get("pdf_url"):
+            pdfs.append(loc["pdf_url"])
+        if loc and loc.get("is_oa") and loc.get("landing_page_url"):
+            pages.append(loc["landing_page_url"])
     return list(dict.fromkeys(pdfs + pages))
 
 
@@ -335,58 +334,270 @@ def pdf_link_in_page(html_text: str, base: str) -> list[str]:
     return list(dict.fromkeys(urljoin(base, u.replace("&amp;", "&")) for u in found))[:5]
 
 
-def open_access(run: Path, email: str, pause: float = 3.0) -> dict:
+# Open-access routes of AQ-28. 1 to 4 run here; 5 and 6 are checked by the search agent at step 1.2.
+OA_ROUTES = {1: "Unpaywall/OpenAlex", 2: "publisher page", 3: "Crossref licence", 4: "title search",
+             5: "SciSpace/Google Scholar", 6: "repositories/authors' pages"}
+BLOCK_STATUS = {401, 403, 429, 503}
+_BLOCK_TEXT = re.compile(r"just a moment|captcha-delivery|are you a robot|verify you are (a )?human|unusual traffic", re.I)
+_OPEN_PAGE = re.compile(r"creativecommons\.org/(licenses|publicdomain)/|citation_fulltext_world_readable|"
+                        r"[\"']isAccessibleForFree[\"']\s*:\s*[\"']?true", re.I)
+
+
+def _json(url: str, email: str, errors: list, **kw) -> dict:
+    """JSON of an open index. A failure is recorded in `errors`: it is not the same as "no copy"."""
+    try:
+        r = _get(url, email, **kw)
+        if r.status_code == 404:  # the index does not have the document
+            return {}
+        if r.status_code != 200:
+            raise ValueError(f"HTTP {r.status_code}")
+        j = r.json()
+        return j if isinstance(j, dict) else {}
+    except Exception as e:
+        errors.append(f"{urlparse(url).netloc}: {e if isinstance(e, ValueError) else e.__class__.__name__}")
+        return {}
+
+
+def _same_title(a: str, b: str) -> bool:
+    a, b = norm_words(a), norm_words(b)
+    return bool(a and b) and (a == b or SequenceMatcher(None, a, b).ratio() >= 0.95)
+
+
+def crossref_candidates(doi: str, email: str, errors: list) -> list[str]:
+    """Route 3: full-text links Crossref lists, only under a Creative Commons licence."""
+    m = _json("https://api.crossref.org/works/" + quote(doi), email, errors).get("message") or {}
+    if not any("creativecommons.org" in (x.get("URL") or "") for x in m.get("license") or []):
+        return []
+    return [x["URL"] for x in m.get("link") or [] if x.get("URL") and "xml" not in (x.get("content-type") or "")]
+
+
+def title_candidates(title: str, email: str, errors: list) -> list[str]:
+    """Route 4: the same title in Europe PMC (with PubMed Central), Semantic Scholar, Zenodo,
+    DOAJ, OSF and arXiv. CORE needs a personal key, so the search agent covers it (route 6)."""
+    if len(norm_words(title).split()) < 3:  # too short to tell documents apart
+        return []
+    phrase, out = '"' + title.replace('"', " ") + '"', []
+    j = _json("https://www.ebi.ac.uk/europepmc/webservices/rest/search", email, errors,
+              params={"query": "TITLE:" + phrase, "format": "json", "resultType": "core", "pageSize": 5})
+    for h in (j.get("resultList") or {}).get("result") or []:
+        if _same_title(h.get("title", ""), title):
+            out += [x["url"] for x in (h.get("fullTextUrlList") or {}).get("fullTextUrl") or []
+                    if x.get("url") and x.get("availabilityCode") in {"OA", "F"}
+                    and x.get("documentStyle") in {"pdf", "html"}]
+    j = _json("https://api.semanticscholar.org/graph/v1/paper/search/match", email, errors,
+              params={"query": title, "fields": "title,openAccessPdf"})
+    for h in j.get("data") or []:
+        if _same_title(h.get("title", ""), title) and (h.get("openAccessPdf") or {}).get("url"):
+            out.append(h["openAccessPdf"]["url"])
+    j = _json("https://zenodo.org/api/records", email, errors, params={"q": "title:" + phrase, "size": 5})
+    for h in (j.get("hits") or {}).get("hits") or []:
+        if _same_title((h.get("metadata") or {}).get("title", ""), title):
+            out += [x["links"]["self"] for x in h.get("files") or []
+                    if str(x.get("key", "")).lower().endswith(".pdf") and (x.get("links") or {}).get("self")]
+    j = _json("https://doaj.org/api/search/articles/" + quote("bibjson.title:" + phrase, safe=""), email, errors)
+    for h in j.get("results") or []:
+        b = h.get("bibjson") or {}
+        if _same_title(b.get("title", ""), title):
+            out += [x["url"] for x in b.get("link") or [] if x.get("type") == "fulltext" and x.get("url")]
+    j = _json("https://api.osf.io/v2/preprints/", email, errors, params={"filter[title]": title})
+    for h in j.get("data") or []:
+        if _same_title((h.get("attributes") or {}).get("title", ""), title) and h.get("id"):
+            out.append(f"https://osf.io/{h['id']}/download")
+    try:
+        import xml.etree.ElementTree as ET
+
+        r = _get("https://export.arxiv.org/api/query", email,
+                 params={"search_query": "ti:" + phrase, "max_results": 5})
+        if r.status_code != 200:
+            raise ValueError(f"HTTP {r.status_code}")
+        ns = {"a": "http://www.w3.org/2005/Atom"}
+        for e in ET.fromstring(r.content).findall("a:entry", ns):
+            if _same_title(e.findtext("a:title", "", ns), title):
+                out += [x.get("href") for x in e.findall("a:link", ns) if x.get("title") == "pdf" and x.get("href")]
+    except Exception as e:
+        errors.append(f"export.arxiv.org: {e if isinstance(e, ValueError) else e.__class__.__name__}")
+    return list(dict.fromkeys(out))
+
+
+def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
+    """AQ-28: a free copy is filed only if its first pages show the record's title or DOI. A scan
+    or garbled text layer cannot be checked: accepted only when an index listed it for the DOI."""
+    import pymupdf
+    from pdf_tools import text_layer_ok
+
+    try:
+        with pymupdf.open(stream=content, filetype="pdf") as doc:
+            text = "\n".join(doc[i].get_text() for i in range(min(3, doc.page_count)))
+            readable = text_layer_ok(doc)
+    except Exception:
+        return False
+    doi, title = clean_doi(row.get("doi", "")), norm_words(row.get("title", ""))
+    if doi and doi in [clean_doi(d) for d in DOI_RE.findall(text)]:
+        return True
+    if title and (title in norm_words(text) or _title_on_page(title, norm_words(text))):
+        return True
+    return by_doi and (not readable or not title)
+
+
+class _Sites:
+    """Which sites refused a request, and which are not used again in this run (AQ-20)."""
+
+    def __init__(self, wait: float):
+        self.wait, self.first, self.stopped = wait, {}, set()
+
+    @staticmethod
+    def key(url: str) -> str:
+        u = urlparse(url)
+        host = u.netloc.lower()
+        # a DOI link leads to its publisher: the DOI prefix stands for the publisher
+        return f"{host}/{u.path.strip('/').split('/')[0]}" if host.endswith("doi.org") else host
+
+    def blocked(self, url: str) -> None:
+        k, t = self.key(url), time.monotonic()
+        if k in self.first and t - self.first[k] >= self.wait:
+            self.stopped.add(k)  # a second attempt, after the pause, was blocked too
+        self.first.setdefault(k, t)
+
+    def worked(self, url: str) -> None:
+        self.first.pop(self.key(url), None)
+
+
+def _fetch(url: str, email: str, sites: _Sites) -> tuple[str, object, str]:
+    """(kind, response, message); kind is pdf, page, other, error, block or stopped."""
+    host = urlparse(url).netloc
+    if sites.key(url) in sites.stopped:
+        return "stopped", None, f"{host}: not tried, site stopped after a second block"
+    try:
+        r = _get(url, email)
+    except Exception as e:
+        return "error", None, f"{host}: {e.__class__.__name__}"
+    if r.content[:4] == b"%PDF":
+        sites.worked(url)
+        return "pdf", r, "PDF"
+    ctype = (getattr(r, "headers", None) or {}).get("content-type", "")
+    if r.status_code in BLOCK_STATUS or _BLOCK_TEXT.search(r.content[:3000].decode("utf-8", "ignore")):
+        sites.blocked(url)
+        return "block", r, f"{host}: HTTP {r.status_code}, block or bot check"
+    sites.worked(url)
+    kind = "page" if "html" in ctype and r.status_code == 200 else "other"
+    return kind, r, f"{host}: HTTP {r.status_code}, not a PDF"
+
+
+def _attempt(p: dict, row: dict, urls: list[str], route: int, email: str, pause: float, sites: _Sites,
+             n: int, tried: set, problems: list, limit: int = 8):
+    """Try the links of one route, following the PDF links their pages declare. Every attempt is
+    logged. Returns (PDF content and address, or None; the links that were blocked)."""
+    queue, blocked, count = list(urls), [], 0
+    grey_file = route == 0
+    while queue and count < limit:
+        u = queue.pop(0)
+        if u in tried:
+            continue
+        tried.add(u)
+        count += 1
+        kind, r, msg = _fetch(u, email, sites)
+        if kind == "pdf" and not grey_file and not copy_matches(r.content, row, by_doi=route in {1, 2, 3}):
+            kind, msg = "mismatch", f"{urlparse(u).netloc}: the PDF does not show this record's title or DOI"
+        _log(p, record_id=row["record_id"], action="attempt", route=OA_ROUTES.get(route, "public file"),
+             file_name="", doi=clean_doi(row.get("doi", "")), detail=f"attempt {n}: {u}: {msg}")
+        if kind == "pdf":
+            return (r.content, u), blocked
+        if kind == "page" and (route != 2 or _OPEN_PAGE.search(r.text)):  # route 2: only declared open access
+            queue[:0] = [x for x in pdf_link_in_page(r.text, getattr(r, "url", u)) if x not in tried]
+        if kind == "block":
+            blocked.append(u)
+        problems.append(msg)
+        time.sleep(pause)
+    return None, blocked
+
+
+def _split_links(text: str) -> list[str]:
+    return [u for u in re.split(r"[;\s]+", text or "") if u.startswith("http")]
+
+
+def open_access(run: Path, email: str, pause: float = 3.0, retry_wait: float = 60.0) -> dict:
     p, rows = _load(run)
     p["documents"].mkdir(parents=True, exist_ok=True)
     out = {"downloaded": [], "not_found": [], "blocked": []}
     grey = {"white_paper", "technical_report", "other"}
+    sites, pending = _Sites(retry_wait), []
+
+    def file_copy(row: dict, got: tuple, route: str) -> None:
+        name = target_name(row, _taken(p))
+        (p["documents"] / name).write_bytes(got[0])
+        _mark_downloaded(row, name, route, f"from {got[1]}")
+        _log(p, record_id=row["record_id"], action="download", route=route, file_name=name,
+             doi=clean_doi(row.get("doi", "")), detail=got[1])
+        out["downloaded"].append(name)
+        _save(p, rows)
+        time.sleep(pause)
+
+    def give_up(row: dict, problems: list, listed: bool, routes: list, errors: list) -> None:
+        note = "open-access copy listed but not obtained" if listed else "no open-access copy found"
+        if problems:
+            note += ": " + "; ".join(dict.fromkeys(problems))[:300]
+        if routes:
+            note += "; routes tried: " + ", ".join(f"{r} {OA_ROUTES[r]}" for r in sorted(routes))
+            missing = [f"{r} {OA_ROUTES[r]}" for r in OA_ROUTES if r not in routes]
+            if missing:
+                note += "; NOT tried: " + ", ".join(missing)
+        if errors:
+            note += "; index not answering: " + "; ".join(errors)[:200]
+        row["download_note"] = note
+        row["oa_listed"] = "yes" if listed else "no"
+        out["blocked" if listed else "not_found"].append(row["record_id"])
+        _save(p, rows)
+
     for row in [r for r in rows if r.get("download_status") == "to_download"]:
         doi = clean_doi(row.get("doi", ""))
         if doi and not (row.get("title") and row.get("authors") and row.get("volume")):
             for k, v in _crossref(doi, email).items():
                 if v and not row.get(k):
                     row[k] = v
-        urls, route = [], "open_access"
-        if doi:
-            urls = oa_candidates(doi, email)
-        elif row.get("document_type") in grey and row.get("url"):
-            urls, route = [row["url"]], "public_site"  # AQ-12: public files only
-        got, problems = None, []
-        row["oa_listed"] = "yes" if urls and route == "open_access" else (row.get("oa_listed") or "no")
-        queue, tried = list(urls), set()
-        while queue and not got and len(tried) < 8:
-            u = queue.pop(0)
-            if u in tried:
-                continue
-            tried.add(u)
-            try:
-                r = _get(u, email)
-                if r.content[:4] == b"%PDF":
-                    got = (r.content, u)
-                    break
-                ctype = (getattr(r, "headers", None) or {}).get("content-type", "")
-                if "html" in ctype and r.status_code == 200:
-                    queue[:0] = [x for x in pdf_link_in_page(r.text, getattr(r, "url", u)) if x not in tried]
-                problems.append(f"{urlparse(u).netloc}: HTTP {r.status_code}, not a PDF")
-            except Exception as e:
-                problems.append(f"{urlparse(u).netloc}: {e.__class__.__name__}")
-            time.sleep(pause)
-        if got:
-            name = target_name(row, _taken(p))
-            (p["documents"] / name).write_bytes(got[0])
-            _mark_downloaded(row, name, route, f"from {got[1]}")
-            _log(p, record_id=row["record_id"], action="download", route=route, file_name=name,
-                 doi=doi, detail=got[1])
-            out["downloaded"].append(name)
-            _save(p, rows)
-            time.sleep(pause)
-        elif problems:
-            row["download_note"] = "open-access copy listed but not obtained: " + "; ".join(problems)[:300]
-            row["oa_listed"] = "yes"
-            out["blocked"].append(row["record_id"])
+        got, problems, errors, routes, tried, retry, listed = None, [], [], [], set(), [], False
+        if not doi and row.get("document_type") in grey and row.get("url"):  # AQ-12: public files only
+            got, blocked = _attempt(p, row, [row["url"]], 0, email, pause, sites, 1, tried, problems)
+            retry, listed, name = [(0, u) for u in blocked], True, "public_site"
         else:
-            row["download_note"] = "no open-access copy found"
-            out["not_found"].append(row["record_id"])
+            name = "open_access"
+            url = row.get("url") or ""
+            host = urlparse(url).netloc.lower()
+            page = url if host and host != "www.scopus.com" else (f"https://doi.org/{doi}" if doi else "")
+            finders = {1: lambda: oa_candidates(doi, email, errors) if doi else [],
+                       5: lambda: _split_links(row.get("oa_links", "")),
+                       2: lambda: [page] if page else [],
+                       3: lambda: crossref_candidates(doi, email, errors) if doi else [],
+                       4: lambda: title_candidates(row.get("title", ""), email, errors)}
+            for route, find in finders.items():
+                links = find()
+                if route != 5:
+                    routes.append(route)
+                if not links:
+                    continue
+                listed = listed or route != 2  # the publisher's page alone does not mean a free copy exists
+                got, blocked = _attempt(p, row, links, route, email, pause, sites, 1, tried, problems)
+                retry += [(route, u) for u in blocked]
+                if got:
+                    break
+            routes += [int(x) for x in re.findall(r"[56]", row.get("oa_checked", ""))]
+        if got:
+            file_copy(row, got, name)
+        elif retry:
+            pending.append((row, retry, problems, listed, routes, errors, name, time.monotonic()))
+        else:
+            give_up(row, problems, listed, routes, errors)
+    # Second attempt of every blocked request, after the pause (AQ-20)
+    for row, retry, problems, listed, routes, errors, name, at in pending:
+        time.sleep(max(0.0, retry_wait - (time.monotonic() - at)))
+        got, tried = None, set()
+        for route, u in retry:
+            got, _ = _attempt(p, row, [u], route, email, pause, sites, 2, tried, problems)
+            if got:
+                break
+        if got:
+            file_copy(row, got, name)
+        else:
+            give_up(row, problems + ["second attempt made or site stopped (AQ-20)"], listed, routes, errors)
     _save(p, rows)
     return out
 
@@ -639,12 +850,13 @@ def main(argv=None) -> int:
     ap.add_argument("--inbox")
     ap.add_argument("--email")
     ap.add_argument("--pause", type=float, default=3.0)
+    ap.add_argument("--retry-wait", type=float, default=60.0)
     a = ap.parse_args(argv)
     run = Path(a.run)
     if a.command == "open-access":
         if not a.email:
             ap.error("--email is required (Unpaywall asks for a contact address)")
-        res = open_access(run, a.email, a.pause)
+        res = open_access(run, a.email, a.pause, a.retry_wait)
     elif a.command == "intake":
         if not a.inbox:
             ap.error("--inbox is required")

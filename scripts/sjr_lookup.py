@@ -1,11 +1,12 @@
 """Journal quartiles from the SJR table (RS-6, RS-11).
 
 Usage:
-  python sjr_lookup.py RUN_DIR [--sjr logs/sjr.csv] [--year 2025]
+  python sjr_lookup.py RUN_DIR [--sjr TABLE.csv] [--year YYYY]
 
-The Colab notebook downloads the SCImago Journal Rank table (all journals, one year) to
-logs/sjr.csv; it can also be downloaded by hand from https://www.scimagojr.com/journalrank.php
-("Download data"). This script assigns the SJR best quartile to every journal or review article in
+The SCImago Journal Rank table (all journals, one year) is kept in data/scimago/ of this
+repository; the latest year is used. The researcher replaces it once a year by hand, because the
+site shows a bot check to scripted downloads (data/scimago/README.md). A table placed in the run
+folder as logs/sjr.csv, or given with --sjr, is used instead. This script assigns the SJR best quartile to every journal or review article in
 logs/screening.csv and logs/bibliography.csv: first by ISSN, then by exact (normalised) journal title.
 Journals not in the table are marked `unranked`. It writes logs/sjr_quartiles.csv, one row per
 venue, with how each was matched.
@@ -24,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CSV_COLUMNS, read_csv, run_paths, write_csv  # noqa: E402
 
+SJR_DIR = Path(__file__).resolve().parents[1] / "data" / "scimago"
 JOURNAL_TYPES = {"journal_article", "review_article"}
 
 
@@ -63,11 +65,22 @@ def quartile_for(row: dict, by_issn: dict, by_title: dict) -> tuple[str, str]:
     return "unranked", "not in SJR table"
 
 
+def find_table(run_table: Path) -> Path:
+    """The run's own table if there is one, otherwise the latest year kept in the repository."""
+    if run_table.exists():
+        return run_table
+    tables = sorted(SJR_DIR.glob("scimagojr_*.csv"))
+    if not tables:
+        raise SystemExit(f"no SJR table in {SJR_DIR} or at {run_table}: see data/scimago/README.md")
+    return tables[-1]
+
+
 def assign(run, sjr: Path | None = None, year: str = "") -> dict:
     p = run_paths(run)
-    sjr = Path(sjr) if sjr else p["sjr"]
+    sjr = Path(sjr) if sjr else find_table(p["sjr"])
     if not sjr.exists():
-        raise SystemExit(f"no SJR table at {sjr}: the notebook downloads it (or download it by hand)")
+        raise SystemExit(f"no SJR table at {sjr}")
+    year = year or (re.search(r"(?:19|20)\d\d", sjr.stem) or [""])[0]
     by_issn, by_title = load_sjr(sjr)
     report: dict[str, dict] = {}
     for key, cols in (("screening", CSV_COLUMNS["screening"]), ("bibliography", CSV_COLUMNS["bibliography"])):
@@ -88,7 +101,7 @@ def assign(run, sjr: Path | None = None, year: str = "") -> dict:
     counts: dict[str, int] = {}
     for r in out_rows:
         counts[r["best_quartile"]] = counts.get(r["best_quartile"], 0) + 1
-    return {"venues": len(out_rows), "by_quartile": counts,
+    return {"table": sjr.name, "sjr_year": year, "venues": len(out_rows), "by_quartile": counts,
             "not_matched": [r["venue"] for r in out_rows if r["matched_by"] == "not in SJR table"]}
 
 

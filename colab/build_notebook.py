@@ -16,7 +16,7 @@ cells = [md("""# Step 1 downloads (version 4): run it once
 Part of **sota-review-system**. Runs in Google Colab, in Google's cloud. It never asks for your UdeA password.
 
 **Runtime > Run all, once.** The notebook then:
-1. downloads the legal free copy of every document on the study's list (Unpaywall, OpenAlex, repository pages) and the institutions' public files, plus the SJR journal table;
+1. downloads the legal free copy of every document on the study's list (Unpaywall, OpenAlex, publisher and repository pages, open archives) and the institutions' public files. A blocked request is made once more after a minute;
 2. shows what is left to download by hand, in two groups: **A** subscription (UdeA link) and **B** free copy listed but not obtained (direct link);
 3. **waits for your files**: send the PDFs from your phone or computer to Drive > `SOTA reviews/_inbox`. Every few seconds it takes the new files, recognises them (publisher file name, DOI, title), renames them and files them in the study. Each file is reported: recognised, already in the study, or **not recognised** with the reason;
 4. makes every file readable and transferable: OCR when the text layer is missing or garbled; files over 10 MB are compressed and, if needed, also saved in parts (pages are never renumbered).
@@ -34,8 +34,8 @@ RUN_FOLDER = '/content/drive/MyDrive/SOTA reviews/STUDY_FOLDER'  # the study (Cl
 INBOX_FOLDER = '/content/drive/MyDrive/SOTA reviews/_inbox'   # where you send the PDFs
 EMAIL = 'you@example.org'   # Unpaywall and OpenAlex ask for a contact address
 PAUSE_SECONDS = 3           # pause between downloads
-CHECK_INBOX_EVERY = 20      # seconds between looks at _inbox
-SJR_URL = 'https://www.scimagojr.com/journalrank.php?out=xls'  # SJR table, all journals, latest year"""),
+RETRY_WAIT = 60             # seconds before the second attempt after a block
+CHECK_INBOX_EVERY = 20      # seconds between looks at _inbox"""),
          code("%%writefile /content/sota/common.py\n" + (ROOT / "scripts/common.py").read_text()),
          code("%%writefile /content/sota/pdf_tools.py\n" + (ROOT / "scripts/pdf_tools.py").read_text()),
          code("%%writefile /content/sota/acquire.py\n" + (ROOT / "scripts/acquire.py").read_text()),
@@ -78,24 +78,14 @@ def show_list():
     body = ''.join(parts) or '<h4>Nothing left to download by hand.</h4>'
     return ml, f"<h3>Still to download: {ml['to_download_by_hand']}</h3>{body}"
 
-print('1) SJR journal table ...')
-try:
-    r = acquire._get(SJR_URL, EMAIL)
-    if r.status_code == 200 and b'Quartile' in r.content[:2000]:
-        paths['sjr'].write_bytes(r.content); print('   saved logs/sjr.csv')
-    else:
-        print(f'   not saved (HTTP {r.status_code}); Claude will note it')
-except Exception as e:
-    print(f'   not saved ({e.__class__.__name__}); Claude will note it')
-
-print('2) Open access ...')
-oa = acquire.open_access(RUN, EMAIL, PAUSE_SECONDS)
+print('1) Open access (several routes per document; this can take a while) ...')
+oa = acquire.open_access(RUN, EMAIL, PAUSE_SECONDS, RETRY_WAIT)
 print(f"   downloaded {len(oa['downloaded'])}, no free copy {len(oa['not_found'])}, free copy not obtained {len(oa['blocked'])}")
 prepare(oa['downloaded'])
 
 ml, page = show_list()
 board = display(HTML(page), display_id=True)
-print('3) Waiting for your files in _inbox. Press Stop (■) when you have sent everything.')
+print('2) Waiting for your files in _inbox. Press Stop (■) when you have sent everything.')
 reports = []
 try:
     while ml['to_download_by_hand'] > 0:
@@ -117,7 +107,7 @@ except KeyboardInterrupt:
     print('   stopped by you')
 finally:
     s = acquire.summary(RUN, INBOX, reports)
-    print('4) Summary for Claude (logs/acquisition_summary.json):')
+    print('3) Summary for Claude (logs/acquisition_summary.json):')
     print('   by status:', s['by_status'], '| by route:', s['downloaded_by_route'])
     print('   still to download:', s['left_to_download'], '| not recognised in _inbox:', len(s['inbox_files_not_recognised']))
     print('Done. You can close this notebook; Claude continues.')""")]

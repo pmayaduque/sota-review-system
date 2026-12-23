@@ -24,7 +24,7 @@ A provider-agnostic multi-agent system that produces a state-of-the-art review a
 
 | Path | Content |
 | --- | --- |
-| `docs/requirements.md` | Full system requirements (v4), the source of truth |
+| `docs/requirements.md` | Full system requirements (v4.1), the source of truth |
 | `docs/requirements.pdf` | Same requirements as PDF |
 | `docs/workflow.png` | Workflow diagram |
 | `AGENTS.md` | Entry point for any AI platform: what to read and the platform requirements |
@@ -32,6 +32,7 @@ A provider-agnostic multi-agent system that produces a state-of-the-art review a
 | `agents/` | Instructions for the six agents |
 | `scripts/` | Deterministic scripts: run state, PDF reading, clean body text and OCR detection, parallel reading and review batches (`reader.py`, `review.py`), quote matching, duplicates, download ranking, acquisition (open access, intake, large files, closing), SJR quartiles, usage budget, citation checks, reference selection, Excel/Word outputs and page check, run validation |
 | `colab/` | The download notebook for Google Colab (step 1), run once: open-access downloads, the manual download list in two groups, and intake of the files the researcher sends while it runs (built from the scripts by `build_notebook.py`) |
+| `data/scimago/` | SJR journal table for the quartiles, replaced once a year by hand |
 | `templates/` | Pre-run form (step 0) and an example run_config.json |
 | `tests/` | Script tests, including the planted errors of AC-5 |
 | `platforms/claude/` | Claude adapter (SKILL.md) and `build_skill.sh` packaging script |
@@ -41,4 +42,4 @@ This repository holds only the system. The files of each review (downloaded docu
 
 ## Status
 
-Version 4 (20 December 2026), after the first full run on "Digital product passport" (kept in the branch `v3-piloto-dpp`). Requirements v4, the six agents and the scripts are built; the 42 script tests pass (`pytest tests/`). See `CHANGELOG.md`.
+Version 4.1 (22 December 2026): version 4, built after the first full run on "Digital product passport" (kept in the branch `v3-piloto-dpp`), plus a second attempt after a block, a six-route open-access check and the SJR 2025 table. The script tests pass (`pytest tests/`). See `CHANGELOG.md`.

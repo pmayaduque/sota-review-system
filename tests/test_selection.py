@@ -97,6 +97,20 @@ def test_sjr_lookup_by_issn_then_title(tmp_path):
     assert out["not_matched"] == ["Unknown Journal"]
 
 
+def test_sjr_lookup_uses_the_repository_table(tmp_path):
+    import sjr_lookup
+    from common import CSV_COLUMNS, read_csv, run_paths, write_csv
+    run = tmp_path / "run"
+    p = run_paths(run)
+    write_csv(p["screening"], [
+        {"record_id": "A", "venue": "x", "issn": "0959-6526", "document_type": "journal_article"},
+        {"record_id": "B", "venue": "CA-A Cancer Journal for Clinicians", "document_type": "journal_article"}],
+        CSV_COLUMNS["screening"])
+    out = sjr_lookup.assign(run)
+    assert out["table"].startswith("scimagojr_") and out["sjr_year"] >= "2025"
+    assert [r["quartile"] for r in read_csv(p["screening"])] == ["Q1", "Q1"]
+
+
 def test_plan_budget_windows():
     import plan_budget
     e = plan_budget.estimate(80, 1250, 1_500_000, 4)

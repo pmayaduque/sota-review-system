@@ -22,7 +22,7 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
     manual_download_list.csv
     acquisition_summary.json    the notebook's report at hand-over (AQ-27)
     ocr_applied.csv             documents whose text layer was replaced by OCR (RD-7)
-    sjr.csv                     the SJR table downloaded by the notebook (RS-11)
+    sjr.csv                     optional: an SJR table to use instead of data/scimago/ (RS-11)
     sjr_quartiles.csv           quartile per journal and how it was matched
     budget.json                 usage estimate from plan_budget.py (OP-15)
     reading_log.csv
@@ -104,7 +104,7 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 
 ## logs/screening.csv (AQ-6, AQ-17)
 
-`record_id, source, title, authors, year, venue, doi, url, document_type, quartile, citations, open_access, decision, exclusion_reason, relevance, question_tags, rank, download_status, download_route, download_note, file_name, issn, volume, issue, pages, oa_listed`
+`record_id, source, title, authors, year, venue, doi, url, document_type, quartile, citations, open_access, decision, exclusion_reason, relevance, question_tags, rank, download_status, download_route, download_note, file_name, issn, volume, issue, pages, oa_listed, oa_links, oa_checked`
 
 - `authors`: `Surname, Given; Surname, Given` (the first surname names the file, AQ-11)
 - `url`: the publisher's article page (ScienceDirect `.../pii/<PII>`, Springer `.../article/<DOI>`), or for grey literature the public file; used for the UdeA link in the manual list and to recognise ScienceDirect files by PII
@@ -116,16 +116,18 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 - `question_tags`: tentative tags separated by `;`, e.g. `Q1;Q3`
 - `download_status`: `to_download` or `included_not_downloaded` (set by `rank_downloads.py`), then `downloaded` (notebook) or, at the close, `not_retrieved` (`acquire.py close`)
 - `download_route`: `open_access`, `public_site` or `researcher_manual`
-- `download_note`: where the file came from, how an inbox file was recognised, or why a free copy was not obtained
+- `download_note`: where the file came from, how an inbox file was recognised, or why a free copy was not obtained, with the open-access routes tried and not tried (AQ-28)
 - `file_name`: name in `documents/` once downloaded
 - `issn`, `volume`, `issue`, `pages`: from the database export or Crossref, for SJR matching (RS-11) and APA references (RS-12)
-- `oa_listed`: `yes` when a free copy is listed (Unpaywall, OpenAlex) but was not obtained: group B of the manual list (AQ-19)
+- `oa_listed`: `yes` when a free copy is listed (any route of AQ-28 except the publisher's page alone) but was not obtained: group B of the manual list (AQ-19)
+- `oa_links`: links to free copies found by the search agent, separated by `;`
+- `oa_checked`: routes the search agent checked, `5;6` (AQ-28)
 
 ## logs/download_log.csv (AQ-18 to AQ-22)
 
 `time, record_id, action, route, file_name, doi, detail`
 
-- `action`: `download` (automatic), `intake` (file from the inbox) or `close`
+- `action`: `attempt` (one request for a file, first or second, with its result, AQ-20), `download` (automatic), `intake` (file from the inbox) or `close`
 
 ## logs/manual_download_list.csv (AQ-19)
 
