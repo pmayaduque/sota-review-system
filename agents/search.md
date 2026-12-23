@@ -32,6 +32,13 @@ Database records (with abstracts, DOIs, citations, document type, open access) c
 3. Do not: click Export or Download yourself (a file in your browser cannot reach the run folder), read or screen results page by page in the browser (far too costly: thousands of characters per record; screening always works on the export files), or use a database's "email results". Exports reach the system only through the inbox (AQ-24).
 4. Keep from the exports, for every record: ISSN, volume, issue and pages (Scopus: `ISSN`, `Volume`, `Issue`, `Page start`, `Page end`; ScienceDirect: `ISSN`, `volume`, `number`, `pages`). They are needed for the quartile (RS-11) and the APA references (RS-12).
 
+### Searching the open indexes (AQ-29)
+arXiv, OpenAlex and Crossref are searched by the downloader, with no action from the researcher. Write `searches.json`, one entry per approved string: `{"id": "S20", "source": "arxiv", "query": "...", "max": 1000}`.
+- **arxiv:** its API syntax (`abs:"large language model" AND ...`), without dates: the years come from `run_config.json`.
+- **openalex:** Boolean with quotes and capital AND, OR, NOT, over title and abstract. Avoid commas and wildcards.
+- **crossref:** no Boolean: the main terms, in order of importance; only the 200 closest results are taken.
+The coordinator sends them (`downloads.py request RUN ... --records "" --searches searches.json`) and adds the results (`downloads.py collect-search`). Report any search that is not `complete`.
+
 ### Searching
 - Scopus is the primary index. ScienceDirect and Springer Nature Link are for full texts and complementary searches. Google Scholar and SciSpace are complementary searches and sources of open-access full texts (AQ-4).
 - Paywalled scientific literature only through the three UdeA proxy addresses (AQ-1).

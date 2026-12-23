@@ -16,7 +16,7 @@ node = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
 
 
 def play(tmp_path, items, web, **more):
-    sc = {"request": {"run_id": "study", "email": "me@example.org", "moves": more.pop("moves", []),
+    sc = {"request": {"run_id": "study", "email": "me@example.org", "moves": more.pop("moves", []), "searches": more.pop("searches", []),
                       "items": [{"title": "", "doi": "", "url": "", "oa_links": [], "skip_urls": [], **i} for i in items]},
           "web": web, **more}
     f = tmp_path / "scenario.json"
@@ -75,6 +75,64 @@ def test_title_search_wants_the_same_title(tmp_path):
            "arxiv.org/pdf/1": {"pdf": 10}, "zenodo.org": {"code": 500}}
     it = play(tmp_path, [{"record_id": "R1", "title": title}], web)["result"]["items"][0]
     assert it["url"] == "https://arxiv.org/pdf/1" and any("zenodo.org: HTTP 500" in e for e in it["errors"])
+
+
+@node
+def test_finds_a_retitled_preprint_by_authors(tmp_path):
+    entry = "<entry><id>http://arxiv.org/abs/{}</id><title>{}</title><author><name>{}</name></author><author><name>{}</name></author></entry>"
+    q = {"record_id": "R1", "title": "Evolving search heuristics for vehicle routing with language models", "authors": [["chen"], ["rossi"]]}
+    web = {"export.arxiv.org/api": {"text": entry.format("7", "Vehicle routing heuristics evolved by language models", "Jun Chen", "Luca Rossi")
+                                    + entry.format("8", "Vehicle routing heuristics evolved by language models", "Ana Paz", "Luca Rossi")},
+           "export.arxiv.org/pdf/7": {"code": 500}, "arxiv.org/pdf/7": {"pdf": 10}}
+    out = play(tmp_path, [q], web)
+    it = out["result"]["items"][0]
+    assert it["status"] == "downloaded" and it["url"] == "https://arxiv.org/pdf/7"
+    assert not any("/8" in c["url"] for c in out["calls"])
+
+
+@node
+def test_doi_lookup_uses_every_index_and_skips_refused_copies(tmp_path):
+    web = {"semanticscholar.org": {"json": {"externalIds": {"ArXiv": "2401.1"}}}, "arxiv.org/pdf/2401.1": {"pdf": 5},
+           "europepmc/webservices": {"json": {"resultList": {"result": [{"title": "x", "pmcid": "PMC9", "isOpenAccess": "Y"}]}}},
+           "europepmc.org/articles/PMC9?pdf=render": {"pdf": 5}}
+    first = play(tmp_path, [{"record_id": "R1", "doi": "10.1/a"}], web)["result"]["items"][0]
+    assert first["url"] == "https://export.arxiv.org/pdf/2401.1"
+    again = play(tmp_path, [{"record_id": "R1", "doi": "10.1/a", "skip_urls": [first["url"]]}], web)
+    assert again["result"]["items"][0]["url"] == "https://europepmc.org/articles/PMC9?pdf=render"
+    assert not any("arxiv.org/pdf" in c["url"] for c in again["calls"])
+
+
+@node
+def test_connection_errors_get_a_second_attempt(tmp_path):
+    out = play(tmp_path, [{"record_id": "R1", "oa_links": ["https://x.org/a.pdf"]}], {"x.org": [{"error": "Timeout"}, {"pdf": 5}]})
+    assert out["result"]["items"][0]["status"] == "downloaded"
+
+
+@node
+def test_public_web_page_is_kept_when_there_is_no_pdf(tmp_path):
+    item = {"record_id": "R1", "public_file": True, "url": "https://lab.org/post"}
+    out = play(tmp_path, [item], {"lab.org/post": {"text": "<p>Report</p>"}})
+    assert out["result"]["items"][0]["file"]["name"] == "R1.html" and "study/documents/_incoming/R1.html" in paths(out)
+    known = play(tmp_path, [{**item, "oa_links": ["https://arxiv.org/pdf/5"]}], {"lab.org/post": {"text": "x"}, "arxiv.org/pdf/5": {"pdf": 5}})
+    assert known["result"]["items"][0]["file"]["name"] == "R1.pdf"
+
+
+@node
+def test_searches_page_through_and_survive_the_time_limit(tmp_path):
+    def feed(a, b):
+        return {"text": "<opensearch:totalResults>250</opensearch:totalResults>" + "".join(
+            f"<entry><id>http://arxiv.org/abs/{i}</id><title>T {i}</title><summary>A &amp; B</summary><published>2025-01-01</published></entry>" for i in range(a, b))}
+    web = {"start=0&": feed(0, 100), "start=100&": feed(100, 199), "start=200&": feed(200, 250),
+           "api.openalex.org": {"json": {"meta": {"count": 1}, "results": [{"id": "W1", "title": "O", "abstract_inverted_index": {"world": [1], "hello": [0]}, "publication_year": 2025,
+                                "locations": [{"is_oa": True, "pdf_url": "https://x.org/o.pdf"}]}]}},
+           "api.crossref.org": {"code": 500}}
+    s = [{"id": n, "source": n, "query": "abs:x", "from_year": 2024, "to_year": 2027, "max": 1000} for n in ("arxiv", "openalex", "crossref")]
+    out = play(tmp_path, [], web, searches=s, fetch_ms=100000)
+    r = {x["id"]: x for x in out["result"]["searches"]}
+    assert r["arxiv"]["count"] == 249 and r["arxiv"]["complete"] and out["ticks"] > 1
+    assert r["openalex"]["count"] == 1 and r["crossref"]["done"] and not r["crossref"]["complete"] and r["crossref"]["errors"]
+    recs = json.loads(out["texts"]["SOTA reviews/study/logs/downloader/openalex.json"])
+    assert recs[0]["abstract"] == "hello world" and recs[0]["oa_links"] == "https://x.org/o.pdf"
 
 
 @node
@@ -158,3 +216,45 @@ def test_manual_list_holds_every_missing_document(tmp_path):
     import acquire
     run = new_run(tmp_path)
     assert [i["record_id"] for i in acquire.manual_list(run)["items"]] == ["R2", "R1", "R3"]
+
+
+def test_a_retitled_preprint_is_never_accepted_on_its_looks_alone(tmp_path):
+    import acquire
+    run, inc, res = new_run(tmp_path), tmp_path / "inc", tmp_path / "res.json"
+    inc.mkdir()
+    rows = read_csv(run_paths(run)["screening"])
+    rows[2]["authors"] = "Rossi L., Verdi M."
+    write_csv(run_paths(run)["screening"], rows, CSV_COLUMNS["screening"])
+    page = pdf_bytes("Rethinking governance models: European data spaces for product data\n{}".format("Luca Rossi, Mario Verdi"))
+    assert acquire.copy_matches(page, rows[2], by_doi=True) and not acquire.copy_matches(page, rows[2], by_doi=False)
+    assert not acquire.copy_matches(pdf_bytes("Rethinking governance models: data spaces for product data\nAna Paz"), rows[2], by_doi=True)
+    res.write_text(json.dumps({"state": "done", "items": [item("R3")]}))
+    for accept, key in ((None, "check"), (["-R3"], "retry"), (["R3"], "filed")):
+        (inc / "R3.pdf").write_bytes(page)
+        out = downloads.collect(run, res, inc, accept)
+        assert [x if isinstance(x, str) else x["record_id"] for x in out[key]] == ["R3"]
+    assert acquire.author_words("Chen, Jun; Li, K.") == [["chen", "jun"], ["li"]]
+
+
+def test_search_records_join_the_screening_table_and_merge_with_published_versions(tmp_path):
+    import dedupe
+    run, d = new_run(tmp_path), tmp_path / "s"
+    d.mkdir()
+    (run / "run_config.json").write_text('{"time_window": {"from_year": 2022, "to_year": 2025}}')
+    q = downloads.request(run, "F", "me@example.org", records=[], searches=[{"id": "S1", "source": "arxiv", "query": "abs:x"}])
+    assert q["items"] == 0 and q["searches"] == 1
+    (d / "S1.json").write_text(json.dumps([{"title": ROWS[2]["title"], "year": "2022", "type": "preprint", "url": "https://arxiv.org/pdf/1", "oa_links": "https://arxiv.org/pdf/1", "abstract": "abc"}]))
+    res = tmp_path / "r.json"
+    res.write_text(json.dumps({"items": [], "searches": [{"id": "S1", "done": True, "total": 1, "complete": True, "errors": []}]}))
+    assert downloads.collect_search(run, Path(q["request"]), res, d)["S1"]["added"] == 1
+    assert downloads.collect_search(run, Path(q["request"]), res, d)["S1"] == "already added"
+    rows = read_csv(run_paths(run)["screening"])
+    assert rows[-1]["record_id"] == "R0005" and dedupe.dedupe(rows) == 1
+    assert rows[-1]["exclusion_reason"] == "duplicate of R3" and rows[2]["oa_links"] == "https://arxiv.org/pdf/1"
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="needs LibreOffice")
+def test_a_public_web_page_becomes_a_pdf(tmp_path):
+    (tmp_path / "a.html").write_text("<h1>Report</h1><p>" + "Heuristics written by models. " * 200 + "</p>")
+    (tmp_path / "b.html").write_text("<script>draw()</script>")
+    assert downloads.from_html(tmp_path / "a.html").read_bytes()[:4] == b"%PDF" and downloads.from_html(tmp_path / "b.html") is None

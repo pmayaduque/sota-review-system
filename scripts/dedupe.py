@@ -5,7 +5,9 @@ Usage:
 
 Records in logs/screening.csv with the same DOI, or (when there is no DOI) the same
 normalised title and year, are duplicates. The first record keeps its decision; the
-others become `excluded` with reason `duplicate of <record_id>`.
+others become `excluded` with reason `duplicate of <record_id>`. A preprint and its published
+version (same title of five words or more, at most two years apart) are one record too: the
+published one is kept. The kept record receives the links to free copies of its duplicates.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CSV_COLUMNS, read_csv, run_paths, write_csv  # noqa: E402
 
-SOURCE_ORDER = ["scopus", "sciencedirect", "springer", "scispace", "google_scholar"]
+SOURCE_ORDER = ["scopus", "sciencedirect", "springer", "openalex", "scispace", "crossref", "google_scholar", "arxiv"]
 
 
 def norm_title(t: str) -> str:
@@ -48,7 +50,44 @@ def dedupe(rows: list[dict]) -> int:
             n += 1
         else:
             seen[k] = r["record_id"]
+    # a preprint and its published version
+    kept = [r for r in sorted(rows, key=lambda r: (_preprint(r), order(r)))
+            if not (r.get("exclusion_reason") or "").startswith("duplicate of")]
+    titles: dict[str, dict] = {}
+    for r in kept:
+        t = norm_title(r.get("title", ""))
+        if len(t.split()) < 5:
+            continue
+        first = titles.setdefault(t, r)
+        if first is not r and _preprint(r) and _near(first, r):
+            r["decision"], r["exclusion_reason"] = "excluded", f"duplicate of {first['record_id']}"
+            n += 1
+    _pass_links(rows)
     return n
+
+
+def _preprint(r: dict) -> bool:
+    return r.get("document_type") == "preprint" or r.get("source") == "arxiv" or "10.48550" in (r.get("doi") or "")
+
+
+def _near(a: dict, b: dict) -> bool:
+    try:
+        return abs(int(a.get("year") or 0) - int(b.get("year") or 0)) <= 2 or not (a.get("year") and b.get("year"))
+    except ValueError:
+        return True
+
+
+def _pass_links(rows: list[dict]) -> None:
+    by = {r["record_id"]: r for r in rows}
+    for r in rows:
+        reason = r.get("exclusion_reason") or ""
+        if not reason.startswith("duplicate of "):
+            continue
+        kept = by.get(reason.split()[2])
+        links = [u for u in re.split(r"[;\s]+", " ".join([(kept or {}).get("oa_links") or "", r.get("oa_links") or "",
+                 r["url"] if "arxiv.org" in (r.get("url") or "") else ""])) if u.startswith("http")]
+        if kept and links:
+            kept["oa_links"] = "; ".join(dict.fromkeys(links))
 
 
 def main(argv=None):

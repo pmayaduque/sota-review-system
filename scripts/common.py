@@ -63,7 +63,7 @@ CSV_COLUMNS = {
                     "section_selection_reason", "yielded_evidence", "in_references", "problems"],
 }
 
-DOCUMENT_TYPES = {"journal_article", "conference_paper", "book_chapter", "review_article",
+DOCUMENT_TYPES = {"journal_article", "conference_paper", "book_chapter", "review_article", "preprint",
                   "white_paper", "technical_report", "other"}
 GREY_TYPES = {"white_paper", "technical_report", "other"}
 QUARTILES = ["Q1", "Q2", "Q3", "Q4", "unranked"]

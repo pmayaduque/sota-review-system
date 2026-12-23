@@ -419,8 +419,35 @@ def title_candidates(title: str, email: str, errors: list) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def author_words(authors: str, n: int = 8) -> list[list[str]]:
+    """The words of each author's name without initials, for "Chen J., Li K.", "Chen, Jun; Li, Kai"
+    and "Jun Chen, Kai Li" alike."""
+    parts = re.split(r";" if ";" in (authors or "") else r",", authors or "")
+    names = [[w for w in norm_words(re.sub(r"\b\w\.", " ", a)).split() if len(w) > 1] for a in parts]
+    return [w for w in names if w][:n]
+
+
+def likeness(row: dict, first_page: str) -> tuple[float, float | None]:
+    """Share of the title's words and of the authors found on the first page (None: no authors known)."""
+    page = set(norm_words(re.sub(r"(?<=[^\W\d_])\d+", " ", first_page)).split())  # "Wang1": affiliation mark
+    title = {w for w in norm_words(row.get("title", "")).split() if len(w) > 3}
+    people = author_words(row.get("authors", ""))
+    return (len(title & page) / max(1, len(title)),
+            sum(all(w in page for w in p) for p in people) / len(people) if people else None)
+
+
+def maybe_version(row: dict, first_page: str) -> bool:
+    """Most of the title's words and at least 60% (and two) of the authors: it may be a version of
+    the work under another title. Not proof: one group's papers on one topic look like this too, so
+    it is accepted only with a second sign, or after a look (AQ-28)."""
+    title, people = likeness(row, first_page)
+    n = len(author_words(row.get("authors", "")))
+    return n >= 2 and title >= 0.6 and people >= max(0.6, 2 / n)
+
+
 def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
-    """AQ-28: a free copy is filed only if its first pages show the record's title or DOI. A scan
+    """AQ-28: a free copy is filed only if its first pages show the record's title or DOI, or if an index
+    lists it for the DOI and it looks like a version under another title (`maybe_version`). A scan
     or garbled text layer cannot be checked: accepted only when an index listed it for the DOI."""
     import pymupdf
     from pdf_tools import text_layer_ok
@@ -428,6 +455,7 @@ def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
     try:
         with pymupdf.open(stream=content, filetype="pdf") as doc:
             text = "\n".join(doc[i].get_text() for i in range(min(3, doc.page_count)))
+            first = doc[0].get_text()
             readable = text_layer_ok(doc)
     except Exception:
         return False
@@ -436,7 +464,7 @@ def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
         return True
     if title and (title in norm_words(text) or _title_on_page(title, norm_words(text))):
         return True
-    return by_doi and (not readable or not title)
+    return by_doi and (not readable or not title or maybe_version(row, first))
 
 
 class _Sites:

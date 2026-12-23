@@ -63,4 +63,5 @@ const path = f => (f.parent && f.parent !== drive ? path(f.parent) + '/' : '') +
 const files = Object.values(all).filter(f => f instanceof File && f.parent);
 const result = files.find(f => path(f) === 'SOTA reviews/study/logs/downloader/r01.json');
 console.log(JSON.stringify({ ticks, calls, timers: triggers.map(t => t.h),
+  texts: Object.fromEntries(files.filter(f => /logs\/downloader/.test(path(f))).map(f => [path(f), Buffer.from(f.bytes).toString()])),
   files: files.map(f => ({ path: path(f), size: f.bytes.length })), result: result ? JSON.parse(result.getBlob().getDataAsString()) : null }));

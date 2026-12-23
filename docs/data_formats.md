@@ -139,7 +139,7 @@ Rebuilt by `acquire.py close` from the downloaded screening records, one row per
 
 `doc_id, file_name, authors, title, year, venue, doi, document_type, quartile, citations, origin, open_access, issn, volume, issue, pages, url`
 
-- `document_type`: `journal_article`, `conference_paper`, `book_chapter`, `review_article`, `white_paper`, `technical_report`, `other`
+- `document_type`: `journal_article`, `conference_paper`, `book_chapter`, `review_article`, `preprint` (scientific, not peer reviewed), `white_paper`, `technical_report`, `other`
 - `quartile`: `Q1`, `Q2`, `Q3`, `Q4` or `unranked` (SJR, RS-3); empty for non-journal types
 - `origin`: `sciencedirect`, `scopus`, `springer`, `google_scholar`, `scispace` or `institution:<institution id>`
 
@@ -194,11 +194,13 @@ Markdown with the eight parts as `#` / `##` headings: title, Abstract, Keywords,
 ## Downloader files (AQ-27)
 Request, `SOTA reviews/_downloader/requests/<run>_r<NN>.json`, written by `downloads.py request`:
 - `run_id`, `run_folder_id` (storage id of the study folder, inside `SOTA reviews`), `email`
-- `items`: `record_id, title, doi, url, oa_links[], skip_urls[], public_file` (true: grey literature, only the file at `url`)
+- `items`: `record_id, title, authors[][]` (words of each name)`, doi, url, oa_links[], skip_urls[], public_file` (true: grey literature, only the file at `url`)
+- `searches`: `id, source` (`arxiv`, `openalex`, `crossref`)`, query, from_year, to_year, max`; each gives `logs/downloader/<id>.json`, a list of records with `abstract` and `oa_links`
 - `moves`: `file_id, to` (`documents` or `already_in_study`)`, name`
 
 Result, `<study>/logs/downloader/<same name>`, written by the downloader:
 - `state`: `running` or `done`; `updated_at`; `moves` with `ok` and `error`
 - `items`: `record_id, status` (`pending`, `blocked` while the second attempt waits, `downloaded`, `not_obtained`), `url`, `route`, `routes` (tried), `listed`, `errors` (indexes not answering), `attempts` (`n, route, url, result, at`), `file` (`id, name, size, parts[]`)
+- `searches`: `id, done, count, total, complete, errors`
 
 A refused request leaves `_downloader/done/<name>.error.txt`. `logs/rejected_copies.csv`: `record_id, url, reason, at`.

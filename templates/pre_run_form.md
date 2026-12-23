@@ -9,7 +9,7 @@ The coordinator asks these questions before anything else and writes the answers
 | IN-1 | What is the general topic of the review? | `topic` |
 | IN-2 | What are the research questions? (one or more) | `questions` |
 | IN-3 | Source scope: (a) scientific literature only, or (b) scientific plus grey literature and technical documents? | `scope` |
-| IN-4 | Which sources should be searched? All by default: ScienceDirect, Scopus, Springer Nature Link (UdeA proxy), Google Scholar (open access), SciSpace; with (b) also institution websites. Exclude any? | `sources` |
+| IN-4 | Which sources should be searched? All by default: ScienceDirect, Scopus, Springer Nature Link (UdeA proxy), Google Scholar (open access), SciSpace, arXiv, OpenAlex, Crossref; with (b) also institution websites. Exclude any? | `sources` |
 | IN-5 | Do you have keywords or search strings? If not, the search agent drafts them for your approval. | `search_strings` |
 | IN-6 | Do you authorise downloading documents from the UdeA proxy databases, open-access files found through Google Scholar and SciSpace, and (scope b) public files from institution websites, for this run? | `download_permission` |
 | IN-7 | Time window: first and last publication year to cover (e.g. 2015 to 2025)? | `time_window` |
