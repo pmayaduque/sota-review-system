@@ -68,7 +68,7 @@ def request(run: Path, folder_id: str, email: str, round_: int = 1, records: lis
         items.append({"record_id": r["record_id"], "title": r["title"], "doi": doi, "public_file": public,
                       "authors": acquire.author_words(r["authors"]),
                       "url": "" if "www.scopus.com" in url else url,
-                      "oa_links": acquire._split_links(r["oa_links"]), "skip_urls": skip.get(r["record_id"], [])})
+                      "oa_links": [x for x in [acquire.mdpi_file(doi)] if x] + acquire._split_links(r["oa_links"]), "skip_urls": skip.get(r["record_id"], [])})
     window = (read_json(p["run"] / "run_config.json", default={}) or {}).get("time_window") or {}
     if searches and not window.get("from_year"):
         raise SystemExit("run_config.json has no time_window: every search needs its years (IN-7)")

@@ -12,6 +12,7 @@ The Colab notebook stopped with 34 of 100 files when the researcher's phone lost
 - **Searches in arXiv, OpenAlex and Crossref (AQ-29, IN-4),** with abstracts and every page of results. New document type `preprint`; a preprint and its published version are merged (AQ-8).
 - **Balanced selection (AQ-17).** Quartile first filled the 100 places with journals and left out every conference paper and preprint, among them the most cited of the field. After the places for reviews and institutions, the rest go in equal parts to journals, conferences and preprints. Grey records of no confirmed institution no longer enter (AC-17).
 - **Routes 5 and 6 after the first request (AQ-28).** Checked by the search agent only for what the downloader did not obtain (23 of 100 in the first real run). A PDF linked by a public page waits for the coordinator's look: one was a 1996 paper that the page cited.
+- **Publisher by publisher (AQ-30, AQ-1).** MDPI articles are asked first at the publisher's own file server, which answers the downloader although the main site does not. The manual list links IEEE articles through the UdeA library. ACM goes to the manual list: its bot check could not be passed even with the researcher's permission.
 - The notebook stays in `colab/` as a fallback. New AC-26 to AC-29; AC-20 reworded.
 
 ## v4.1 retries, open-access check and SJR table (22 December 2026)

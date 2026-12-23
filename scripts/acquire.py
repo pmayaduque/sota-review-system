@@ -56,7 +56,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CSV_COLUMNS, now, read_csv, run_paths, write_csv  # noqa: E402
 
 PROXY_LOGIN = "https://login.udea.lookproxy.com/login?url="
-PROXY_HOSTS = {"www.sciencedirect.com", "sciencedirect.com", "link.springer.com", "www.scopus.com"}
+PROXY_MENU = "https://login.udea.lookproxy.com/public/menu.htm"  # every database, after one sign-in
+PROXY_HOSTS = {"ieeexplore.ieee.org", "www.sciencedirect.com", "sciencedirect.com", "link.springer.com", "www.scopus.com"}
 USER_AGENT = "sota-review-system/4 (research use; mailto:{email})"
 DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>]+)", re.I)
 PII_RE = re.compile(r"(S\d{7}[\dX]\d{7}[\dX])", re.I)  # S + ISSN + year + item + check
@@ -633,6 +634,22 @@ def open_access(run: Path, email: str, pause: float = 3.0, retry_wait: float = 6
 # ---------------------------------------------------------------- manual list and closing
 
 
+MDPI_SLUGS = {"a": "algorithms", "app": "applsci", "bs": "behavsci", "e": "entropy", "en": "energies",
+              "fi": "futureinternet", "info": "information", "math": "mathematics", "rs": "remotesensing",
+              "s": "sensors", "su": "sustainability", "sym": "symmetry", "w": "water", "pr": "processes"}
+
+
+def mdpi_file(doi: str) -> str:
+    """The publisher's own file address of an MDPI article (all are open access). www.mdpi.com refuses
+    programs, but it sends its PDF links to this file server, which answers them (AQ-28)."""
+    m = re.fullmatch(r"10\.3390/([a-z]+?)(\d{1,2})(\d{2})(\d{4})", clean_doi(doi))
+    if not m:
+        return ""
+    slug = MDPI_SLUGS.get(m[1], m[1])
+    name = f"{slug}-{int(m[2]):02d}-{int(m[4]):05d}"
+    return f"https://mdpi-res.com/d_attachment/{slug}/{name}/article_deploy/{name}.pdf"
+
+
 def links(row: dict) -> tuple[str, str]:
     doi = clean_doi(row.get("doi", ""))
     doi_link = f"https://doi.org/{doi}" if doi else ""
@@ -645,6 +662,8 @@ def links(row: dict) -> tuple[str, str]:
     if doi.startswith("10.1007/"):
         kind = "chapter" if row.get("document_type") in {"book_chapter", "conference_paper"} else "article"
         return PROXY_LOGIN + f"https://link.springer.com/{kind}/" + doi, doi_link
+    if doi.startswith("10.1109/"):
+        return PROXY_LOGIN + "https://ieeexplore.ieee.org/search/searchresult.jsp?queryText=" + quote(doi), doi_link
     if host == "www.scopus.com":  # the Scopus record page links to the full text
         return PROXY_LOGIN + url, doi_link or url
     return "", doi_link or url
