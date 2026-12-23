@@ -52,7 +52,7 @@ def build_workbook(run) -> Path:
         rows = [e for e in entries if e["question_id"] == q["id"]]
         if not rows:
             ws.append(["No accepted evidence: question unanswered (EV-6)"])
-        for e in sorted(rows, key=lambda e: e["entry_id"]):
+        for e in sorted(rows, key=lambda e: (e["entry_id"].split("-")[0], int(e["entry_id"].split("-")[1]))):
             b = bib.get(e["file_name"], {})
             doc = f"{e['file_name']} | {b.get('authors', '')} | {b.get('title', '')} | {b.get('year', '')}"
             ws.append([e["entry_id"], e["evidence"], e["quote"], doc, e.get("document_type", b.get("document_type", "")),

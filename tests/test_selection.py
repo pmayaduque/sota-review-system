@@ -142,3 +142,10 @@ def test_plan_budget_windows():
     assert e["expected_entries"] == 1000 and e["windows_needed"] >= 3 and not e["fits_in_one_window"]
     small = plan_budget.estimate(10, 150, 1_500_000, 4)
     assert small["fits_in_one_window"]
+
+
+def test_entry_ids_over_999_count():
+    from common import ENTRY_ID_RE
+    assert ENTRY_ID_RE.findall("[Q1-004, Q1-1129]") == ["Q1-004", "Q1-1129"]
+    entries = {"Q1-1129": {"file_name": "a.pdf"}, "Q1-1130": {"file_name": "b.pdf"}}
+    assert select_references.statements("One [Q1-1129]. Two [Q1-1130, Q1-1129].", entries) == [{"a.pdf"}, {"a.pdf", "b.pdf"}]
