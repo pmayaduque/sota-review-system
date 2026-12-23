@@ -208,7 +208,7 @@ A rejected entry can only be fixed or deleted, and a fixed entry is checked once
 | ID | Requirement |
 | --- | --- |
 | CR-1 | For each rejected entry the documentary agent must choose one action: fix or delete. |
-| CR-2 | A fix may only correct the same passage: its wording to match the source exactly, its page, its document, or the question it is filed under. A different passage is new evidence and is not allowed (EV-8). |
+| CR-2 | A fix may only correct the same passage: its wording to match the source exactly, its page, its document, or the question it is filed under. The quote may be trimmed, or extended without a gap to the sentence next to it when the reviewer says it cannot be understood alone; the script refuses a quote that is another passage. A different passage is new evidence and is not allowed (EV-8). |
 | CR-3 | No new entries are created in the correction round, including as replacements for deleted ones. |
 | CR-4 | Fixed entries must pass both checks again. Accepted entries are not modified. |
 | CR-5 | Entries that still fail after the second verification are removed. There is exactly one correction round. |
