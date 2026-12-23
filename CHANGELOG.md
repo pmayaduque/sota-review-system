@@ -15,6 +15,7 @@ The Colab notebook stopped with 34 of 100 files when the researcher's phone lost
 - **Publisher by publisher (AQ-30, AQ-1).** MDPI articles are asked first at the publisher's own file server, which answers the downloader although the main site does not. The manual list links IEEE articles through the UdeA library. ACM goes to the manual list: its bot check could not be passed even with the researcher's permission.
 - **Quote check (VR-3).** A page range passes only if every cited page holds part of the quote. A reviewer found entries that cited one page too many; the script then found 18 of 1,370.
 - **Entries over 999.** Ids with four digits were ignored in citations and reference selection: with 1,280 entries, 26 of 99 cited documents were left out.
+- **Documents.** Deep headings, table widths and headers, control characters in the workbook, and truncation asterisks of search strings (they were lost as italics).
 - The notebook stays in `colab/` as a fallback. New AC-26 to AC-29; AC-20 reworded.
 
 ## v4.1 retries, open-access check and SJR table (22 December 2026)

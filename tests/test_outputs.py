@@ -127,3 +127,23 @@ def test_validate_accepts_institution_prefix(run):
     write_csv(p["bibliography"], bib, CSV_COLUMNS["bibliography"])
     probs = validate_run.validate(run) if hasattr(validate_run, "validate") else validate_run.check(run)
     assert not any("G.pdf" in x for x in probs)
+
+
+def test_control_characters_do_not_stop_the_workbook():
+    assert build_outputs._cells(["12\x13 scenarios", 3]) == ["12  scenarios", 3]
+
+
+def test_deep_headings_and_tables_reach_the_document():
+    from docx import Document
+    d = build_outputs.md_to_docx("##### Search frameworks\n\n| A | A long column |\n|---|---|\n| 1 | " + "text " * 40 + "|", Document())
+    assert d.paragraphs[0].text == "Search frameworks" and d.paragraphs[0].style.name.startswith("Heading")
+    a, b = d.tables[0].rows[1].cells
+    assert b.width > 3 * a.width and d.tables[0].rows[0].cells[0].paragraphs[0].runs[0].bold
+
+
+def test_truncation_asterisks_of_a_search_string_survive():
+    from docx import Document
+    d = build_outputs.md_to_docx('*Aim.* We use automat* OR design* AND "heuristic*" (*italic*).', Document())
+    runs = d.paragraphs[0].runs
+    assert "automat* OR design* AND \"heuristic*\"" in d.paragraphs[0].text
+    assert [r.text for r in runs if r.italic] == ["Aim.", "italic"]
