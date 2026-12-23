@@ -68,6 +68,10 @@ def check_entry(entry: dict, docs_dir: Path) -> dict:
         found = any(quote in v for v in page_variants(joined))
     if not found and ("..." in entry["quote"] or "\u2026" in entry["quote"]):
         return {**res, "quote_check": "fail", "reason": "quote shortened with an ellipsis (EV-2)"}
+    if found and len(pages) > 1:  # every cited page must hold part of the quote
+        alone = [p for p in pages if any(quote in v for v in page_variants(doc[p - 1].get_text("text")))]
+        if alone:
+            return {**res, "quote_check": "fail", "reason": f"the whole quote is on file page {alone[0]}: cite only that page"}
     if found and entry.get("ocr"):
         return {**res, "quote_check": "needs_visual", "reason": "OCR quote: confirm against page image (RD-7)"}
     if found:

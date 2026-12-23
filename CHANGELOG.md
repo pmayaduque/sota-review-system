@@ -13,6 +13,7 @@ The Colab notebook stopped with 34 of 100 files when the researcher's phone lost
 - **Balanced selection (AQ-17).** Quartile first filled the 100 places with journals and left out every conference paper and preprint, among them the most cited of the field. After the places for reviews and institutions, the rest go in equal parts to journals, conferences and preprints. Grey records of no confirmed institution no longer enter (AC-17).
 - **Routes 5 and 6 after the first request (AQ-28).** Checked by the search agent only for what the downloader did not obtain (23 of 100 in the first real run). A PDF linked by a public page waits for the coordinator's look: one was a 1996 paper that the page cited.
 - **Publisher by publisher (AQ-30, AQ-1).** MDPI articles are asked first at the publisher's own file server, which answers the downloader although the main site does not. The manual list links IEEE articles through the UdeA library. ACM goes to the manual list: its bot check could not be passed even with the researcher's permission.
+- **Quote check (VR-3).** A page range passes only if every cited page holds part of the quote. A reviewer found entries that cited one page too many; the script then found 18 of 1,370.
 - The notebook stays in `colab/` as a fallback. New AC-26 to AC-29; AC-20 reworded.
 
 ## v4.1 retries, open-access check and SJR table (22 December 2026)

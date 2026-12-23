@@ -53,6 +53,8 @@ def test_quote_across_page_break_matches(run):
          "quote": "Firms report that the passport will be mandatory for batteries and textiles within a few years.",
          "evidence": "x"}
     assert quote_match.check_entry(e, p["documents"])["quote_check"] == "pass"
+    one = quote_match.check_entry({**e, "quote": "textiles within a few years."}, p["documents"])
+    assert one["quote_check"] == "fail" and "file page 5" in one["reason"]  # page 4 holds none of it
 
 
 def test_soft_hyphen_line_break_joins_word():
