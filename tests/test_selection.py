@@ -13,7 +13,8 @@ def rec(i, **kw):
 
 def test_rank_limit_and_reserves():
     recs = [rec(i) for i in range(150)]
-    recs += [rec(200 + i, document_type="technical_report", relevance="medium", quartile="") for i in range(40)]
+    recs += [rec(200 + i, document_type="technical_report", relevance="medium", quartile="",
+                 source="institutions") for i in range(40)]
     recs += [rec(300 + i, document_type="review_article", relevance="medium") for i in range(20)]
     chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
     assert len(chosen) == 100
@@ -21,6 +22,22 @@ def test_rank_limit_and_reserves():
     assert sum(r["document_type"] == "review_article" for r in chosen) >= 10     # 10% review reserve
     chosen_a = rank_downloads.select(recs, 100, "a", ["Q1"], 2026)
     assert sum(r["document_type"] == "technical_report" for r in chosen_a) < 20
+
+
+def test_rank_balances_journals_conferences_and_preprints():
+    """The quartile alone left out every conference paper and preprint, among them the most cited."""
+    recs = [rec(i, quartile="Q1") for i in range(150)]
+    recs += [rec(200 + i, document_type="conference_paper", quartile="", citations=str(i)) for i in range(60)]
+    recs += [rec(300 + i, document_type="preprint", quartile="") for i in range(12)]
+    recs += [rec(400 + i, document_type="other", quartile="", source="openalex") for i in range(9)]
+    chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
+    n = lambda t: sum(r["document_type"] == t for r in chosen)
+    assert len(chosen) == 100 and n("preprint") == 12 and n("conference_paper") == 44
+    assert "r259" in {r["record_id"] for r in chosen}  # the most cited conference paper
+    assert n("other") == 0                              # grey records of no confirmed institution (AC-17)
+    recs += [rec(500 + i, document_type="preprint", quartile="") for i in range(60)]
+    chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
+    assert sorted(n(t) for t in rank_downloads.BALANCED_TYPES) == [33, 33, 34]
 
 
 def test_rank_safety_net_per_question():

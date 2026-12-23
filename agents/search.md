@@ -59,7 +59,7 @@ The coordinator sends them (`downloads.py request RUN ... --records "" --searche
 
 ### Ranking (step 1.2)
 1. Fill, for every included record, the columns the downloads need: `authors` (`Surname, Given; Surname, Given`), `venue`, `doi`, `url` (the publisher's article page, e.g. `https://www.sciencedirect.com/science/article/pii/<PII>` or `https://link.springer.com/article/<DOI>`; for grey literature, the public file's address) and `open_access` (`yes`/`no`/empty) when the source shows it.
-2. Run `python scripts/rank_downloads.py RUN`. It sets `to_download` for at most `max_downloads` records, by relevance, quartile, citations per year, type reserves and the per-question safety net (AQ-17). This rank also orders the manual list.
+2. Run `python scripts/rank_downloads.py RUN`. It sets `to_download` for at most `max_downloads` records, by relevance, quartile and citations per year, with equal parts for journals, conferences and preprints after the places for reviews and institutions, and the per-question safety net (AQ-17). This rank also orders the manual list.
 3. Check open-access routes 5 and 6 (AQ-28) for every `to_download` record that has a DOI or a title, before the download request is made:
    - **5:** the record in SciSpace, and in Google Scholar ("All versions"), with few and spaced queries (AQ-14);
    - **6:** a web search of the exact title for institutional repositories, CORE and the authors' own pages.

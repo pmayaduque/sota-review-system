@@ -10,6 +10,7 @@ The Colab notebook stopped with 34 of 100 files when the researcher's phone lost
 - **More open copies (AQ-28),** from what failed in the first run with v4.1: Semantic Scholar and Europe PMC by DOI, the preprint Crossref relates to a paper, OpenAlex, HAL and Crossref preprints by title, preprints under another title found by their authors, arXiv's address for programs, PDF links in more kinds of page, a second attempt after a connection error and not only after a block, and public web pages that have no PDF.
 - **Retitled copies** are checked by the coordinator. Tested on the 69 documents of that run: a rule on authors and title words alone would have exchanged papers of the same group 41 times.
 - **Searches in arXiv, OpenAlex and Crossref (AQ-29, IN-4),** with abstracts and every page of results. New document type `preprint`; a preprint and its published version are merged (AQ-8).
+- **Balanced selection (AQ-17).** Quartile first filled the 100 places with journals and left out every conference paper and preprint, among them the most cited of the field. After the places for reviews and institutions, the rest go in equal parts to journals, conferences and preprints. Grey records of no confirmed institution no longer enter (AC-17).
 - The notebook stays in `colab/` as a fallback. New AC-26 to AC-29; AC-20 reworded.
 
 ## v4.1 retries, open-access check and SJR table (22 December 2026)
