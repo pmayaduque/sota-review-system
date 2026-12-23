@@ -16,7 +16,10 @@ The Colab notebook stopped with 34 of 100 files when the researcher's phone lost
 - **Quote check (VR-3).** A page range passes only if every cited page holds part of the quote. A reviewer found entries that cited one page too many; the script then found 18 of 1,370.
 - **Entries over 999.** Ids with four digits were ignored in citations and reference selection: with 1,280 entries, 26 of 99 cited documents were left out.
 - **Documents.** Deep headings, table widths and headers, control characters in the workbook, and truncation asterisks of search strings (they were lost as italics).
-- The notebook stays in `colab/` as a fallback. New AC-26 to AC-29; AC-20 reworded.
+- **Claim check (WR-8).** New agent `agents/checker.md` between the article and the documents. In the first complete run it judged 174 cited statements: 159 supported, 15 wider than their quotes, none without support.
+- **Appendices without a heading (RD-9)** were taken for references: 51 pages in 15 of 99 documents. The readers noticed most of them and read them another way; now the script keeps them.
+- **Fewer than 10 institutions** pass the validation when the reason is in the settings (AQ-16).
+- The notebook stays in `colab/` as a fallback. New AC-26 to AC-31; AC-20 reworded.
 
 ## v4.1 retries, open-access check and SJR table (22 December 2026)
 

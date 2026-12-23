@@ -10,6 +10,7 @@ This repository is a provider-agnostic multi-agent system that writes a state-of
    - `agents/reviewer.md`
    - `agents/researcher.md`
    - `agents/writer.md`
+   - `agents/checker.md`
 4. `templates/pre_run_form.md`: the questions for step 0.
 
 ## Platform requirements (OP-1)

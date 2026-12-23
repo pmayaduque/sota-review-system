@@ -88,7 +88,7 @@ Rules for every step:
 | 6 | Run `state.py start-round RUN 2`, `quote_match.py RUN --round 2` and `review.py batches RUN 2 1`, then start one **reviewer agent** for round 2 on the fixed entries only. Then run `review.py apply RUN 2`. |
 | 7 | Run `state.py finalise RUN`. Questions with no accepted entry are unanswered (EV-6). This step applies the verdicts mechanically; it is not a content review. |
 | 8 | Start the **researcher agent**. Then run `python scripts/check_citations.py answers RUN --fix` (RA-8) and record any removed ids in the report. If `review_answers_first` is true, stop here and wait. |
-| 9 | Start the **writer agent**. It runs `select_references.py` and `check_citations.py paper` itself. If the writer reports RS-4 (protected references over the limit), skip the paper and report why. |
+| 9 | Start the **writer agent**. It runs `select_references.py` and `check_citations.py paper` itself. If the writer reports RS-4 (protected references over the limit), skip the paper and report why. Then start one **claim checker agent** (`agents/checker.md`, WR-8). Apply its corrections to `paper.md` and `answers.md`, exactly as written, and run `check_citations.py` on both again. |
 | 10 | Run `python scripts/build_outputs.py all RUN` and `python scripts/validate_run.py RUN`. Write `run_report.md` (below), copy it to `deliverables/`, and send the notification email with the summary and links. Delete the check task. |
 
 ## Run report (`run_report.md`)
@@ -100,6 +100,7 @@ Rules for every step:
 - Every stop and resume (from `state.json`), every failure handled under 13.3, and every choice made under OP-5.
 - The usage estimate (`logs/budget.json`) against what actually happened: usage-limit stops, their times and how long the run waited.
 - Files with OCR applied, files transferred in parts, inbox files not recognised, and how journal quartiles were obtained (RS-11).
+- The claim check: statements checked, supported, partly and not supported, and corrections applied (WR-8).
 - The result of `validate_run.py` and the page check.
 
 ## Resume (OP-13)

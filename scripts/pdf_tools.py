@@ -63,6 +63,7 @@ _PAGE_NO = re.compile(r"^(page\s*)?\d{1,4}(\s*(of|/|de)\s*\d{1,4})?$", re.I)
 _REF_HEADING = re.compile(r"^\s*(\d+\.?\s*)?(references|bibliography|referencias|bibliograf\u00eda|"
                           r"literature cited|works cited|reference list)\s*$", re.I)
 _APPENDIX_HEADING = re.compile(r"^\s*(appendix|appendices|annex|anexo|ap\u00e9ndice)\b", re.I)
+_YEAR = re.compile(r"\b(?:19|20)\d\d[a-z]?\b")
 
 
 def _edge_count(n_lines: int) -> int:
@@ -110,6 +111,13 @@ def references_start(pages: list[str]) -> tuple[int, int] | None:
     return found
 
 
+def looks_like_references(text: str) -> bool:
+    """A page of references names a year every few lines (measured on 60 articles: 20 or more per 1,000 words;
+    appendices without a heading: 0 to 10). A page with little text is taken as references."""
+    words = len(text.split())
+    return words < 80 or 1000 * len(_YEAR.findall(text)) / words >= 12
+
+
 def clean_document(doc) -> dict:
     """Body text per file page: running headers/footers removed, reference list dropped,
     appendices after the reference list kept. File page numbers are unchanged (EV-3)."""
@@ -124,8 +132,13 @@ def clean_document(doc) -> dict:
         pages[pi] = "\n".join(lines[:li])
         appendix = False
         for j in range(pi + 1, len(pages)):
-            if not appendix and any(_APPENDIX_HEADING.match(l) for l in pages[j].splitlines()[:5]):
-                appendix = True
+            if not appendix:
+                body = pages[j].splitlines()
+                head = next((n for n, l in enumerate(body) if _APPENDIX_HEADING.match(l)), None)
+                if head is not None:  # the heading can come after the last references
+                    appendix, pages[j] = True, "\n".join(body[head:])
+                elif not looks_like_references(pages[j]):
+                    appendix = True
             if appendix:
                 status[j] = "appendix"
             else:
