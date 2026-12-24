@@ -88,7 +88,8 @@ def test_manual_list_close_and_bibliography(tmp_path):
     assert [i["record_id"] for i in res["items"]] == ["R1", "R3"]  # by rank, downloaded one left out
     assert res["items"][0]["udea_link"] == (
         "https://login.udea.lookproxy.com/login?url=https://www.sciencedirect.com/science/article/pii/S0959652625000012")
-    assert res["items"][1]["udea_link"] == ""  # unknown publisher: DOI link only
+    assert "ieeexplore.ieee.org" in res["items"][1]["udea_link"]
+    assert acquire.links({"doi": "10.1145/1"})[0] == ""  # no library route known: DOI link only
     assert "UdeA:" in run_paths(run)["manual_list"].read_text()
     out = acquire.close(run)
     assert sorted(out["not_retrieved"]) == ["R1", "R3"]
@@ -98,6 +99,10 @@ def test_manual_list_close_and_bibliography(tmp_path):
 
 
 def test_springer_links_and_names():
+    assert acquire.links({"doi": "10.1109/TEVC.2025.3556186"})[0].startswith(acquire.PROXY_LOGIN + "https://ieeexplore.ieee.org/")
+    assert acquire.mdpi_file("10.3390/a19010019") == (
+        "https://mdpi-res.com/d_attachment/algorithms/algorithms-19-00019/article_deploy/algorithms-19-00019.pdf")
+    assert acquire.mdpi_file("10.3390/drones10080571").endswith("/drones-10-00571.pdf") and not acquire.mdpi_file("10.3390/books978")
     assert acquire.links({"doi": "10.1007/978-3-031-1_5", "document_type": "book_chapter"})[0].endswith(
         "https://link.springer.com/chapter/10.1007/978-3-031-1_5")
     assert acquire.first_surname("van der Berg, Jan; Li, Wei") == "VanDerBerg"

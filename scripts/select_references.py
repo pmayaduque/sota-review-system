@@ -39,7 +39,7 @@ def category(doc_type: str) -> str:
 def statements(answers_md: str, entries: dict) -> list[set[str]]:
     """Each bracketed citation group is one statement; returns the documents supporting it."""
     out = []
-    for m in re.finditer(r"\[([^\]]*Q\d+-\d{3}[^\]]*)\]", answers_md):
+    for m in re.finditer(r"\[([^\]]*Q\d+-\d{3,}[^\]]*)\]", answers_md):
         docs = {entries[i]["file_name"] for i in ENTRY_ID_RE.findall(m.group(1)) if i in entries}
         if docs:
             out.append(docs)

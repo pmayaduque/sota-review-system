@@ -23,6 +23,7 @@ import tempfile
 from pathlib import Path
 
 from docx import Document
+from docx.oxml import OxmlElement
 from docx.shared import Pt
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
@@ -31,6 +32,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CSV_COLUMNS, read_csv, read_json, read_jsonl, run_paths  # noqa: E402
 
 # ---------------------------------------------------------------- workbook
+
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _cells(values: list) -> list:
+    """PDF text can hold control characters that a workbook refuses."""
+    return [_CONTROL.sub(" ", v) if isinstance(v, str) else v for v in values]
+
 
 
 def build_workbook(run) -> Path:
@@ -52,12 +61,12 @@ def build_workbook(run) -> Path:
         rows = [e for e in entries if e["question_id"] == q["id"]]
         if not rows:
             ws.append(["No accepted evidence: question unanswered (EV-6)"])
-        for e in sorted(rows, key=lambda e: e["entry_id"]):
+        for e in sorted(rows, key=lambda e: (e["entry_id"].split("-")[0], int(e["entry_id"].split("-")[1]))):
             b = bib.get(e["file_name"], {})
             doc = f"{e['file_name']} | {b.get('authors', '')} | {b.get('title', '')} | {b.get('year', '')}"
-            ws.append([e["entry_id"], e["evidence"], e["quote"], doc, e.get("document_type", b.get("document_type", "")),
+            ws.append(_cells([e["entry_id"], e["evidence"], e["quote"], doc, e.get("document_type", b.get("document_type", "")),
                        e.get("quartile", b.get("quartile", "")), ", ".join(map(str, e["file_pages"])),
-                       ", ".join(map(str, e.get("printed_pages") or [])), "yes" if e.get("ocr") else ""])
+                       ", ".join(map(str, e.get("printed_pages") or [])), "yes" if e.get("ocr") else ""]))
         for col, w in zip("ABCDEFGHI", [10, 45, 70, 45, 16, 10, 10, 10, 6]):
             ws.column_dimensions[col].width = w
         for row in ws.iter_rows(min_row=3):
@@ -70,7 +79,7 @@ def build_workbook(run) -> Path:
         for c in ws[1]:
             c.font = Font(bold=True)
         for r in read_csv(p[key]):
-            ws.append([r.get(c, "") for c in cols])
+            ws.append(_cells([r.get(c, "") for c in cols]))
     out = p["deliverables"] / "evidence_workbook.xlsx"
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
@@ -90,7 +99,7 @@ def _doc() -> Document:
 
 
 def _add_inline(par, text: str):
-    for part in re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", text):
+    for part in re.split(r"(\*\*[^*]+\*\*|(?<![\w*])\*(?=[^\s*])[^*]+(?<!\s)\*(?![\w*]))", text):
         if part.startswith("**") and part.endswith("**"):
             par.add_run(part[2:-2]).bold = True
         elif part.startswith("*") and part.endswith("*") and len(part) > 1:
@@ -99,15 +108,45 @@ def _add_inline(par, text: str):
             par.add_run(part)
 
 
+def _table(d: Document, rows: list[list[str]]):
+    """Columns as wide as their text needs, a header row that repeats on each page, no row cut in two."""
+    n = len(rows[0])
+    rows = [(r + [""] * n)[:n] for r in rows]
+    t = d.add_table(rows=len(rows), cols=n)
+    t.style = "Table Grid"
+    t.autofit = False
+    sec = d.sections[0]
+    total = sec.page_width - sec.left_margin - sec.right_margin
+    need = [max(max((len(w) for r in rows for w in r[j].split()), default=1) + 5,
+                min(60, sum(len(r[j]) for r in rows) / len(rows))) for j in range(n)]
+    for j in range(n):
+        t.columns[j].width = int(total * need[j] / sum(need))
+    for i, r in enumerate(rows):
+        pr = t.rows[i]._tr.get_or_add_trPr()
+        pr.append(OxmlElement("w:cantSplit"))
+        if i == 0:
+            pr.append(OxmlElement("w:tblHeader"))
+        for j, c in enumerate(r):
+            cell = t.cell(i, j)
+            cell.width = int(total * need[j] / sum(need))
+            par = cell.paragraphs[0]
+            par.paragraph_format.space_after = Pt(2)
+            _add_inline(par, c)
+            for run in par.runs:
+                run.font.size = Pt(10)
+                run.bold = True if i == 0 else run.bold
+    d.add_paragraph().paragraph_format.space_after = Pt(4)
+
+
 def md_to_docx(md: str, d: Document) -> Document:
     for block in re.split(r"\n\s*\n", md.strip()):
         lines = block.strip().splitlines()
         if not lines:
             continue
         first = lines[0]
-        m = re.match(r"^(#{1,4})\s+(.*)$", first)
+        m = re.match(r"^(#{1,6})\s+(.*)$", first)
         if m and len(lines) == 1:
-            d.add_heading(m.group(2).strip(), level=min(len(m.group(1)) - 1, 3) if len(m.group(1)) > 1 else 0)
+            d.add_heading(m.group(2).strip(), level=min(len(m.group(1)) - 1, 4) if len(m.group(1)) > 1 else 0)
             continue
         if all(re.match(r"^\s*[-*]\s+", ln) for ln in lines):
             for ln in lines:
@@ -120,14 +159,10 @@ def md_to_docx(md: str, d: Document) -> Document:
         if first.startswith("|"):
             rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in lines
                     if not re.match(r"^\s*\|?\s*:?-{3,}", ln)]
-            t = d.add_table(rows=len(rows), cols=len(rows[0]))
-            t.style = "Table Grid"
-            for i, r in enumerate(rows):
-                for j, c in enumerate(r[: len(rows[0])]):
-                    t.cell(i, j).text = c
+            _table(d, rows)
             continue
         if m:  # heading followed by text in the same block
-            d.add_heading(m.group(2).strip(), level=min(len(m.group(1)) - 1, 3) if len(m.group(1)) > 1 else 0)
+            d.add_heading(m.group(2).strip(), level=min(len(m.group(1)) - 1, 4) if len(m.group(1)) > 1 else 0)
             lines = lines[1:]
         _add_inline(d.add_paragraph(), " ".join(ln.strip() for ln in lines))
     return d
@@ -204,7 +239,7 @@ def apa_reference(ref: dict) -> str:
     authors = apa_authors(ref.get("authors") or "") or ref.get("organisation") or ""
     year = ref.get("year") or "n.d."
     lead = f"{authors.rstrip('.')}." if authors else ""
-    parts = [f"{lead} ({year})." if lead else f"({year}).", f"{apa_title(ref.get('title', ''))}."]
+    parts = [f"{lead} ({year})." if lead else f"({year}).", re.sub(r"([?!])\.$", r"\1", f"{apa_title(ref.get('title', ''))}.")]
     if ref.get("venue"):
         src = f"*{ref['venue']}*"
         if ref.get("volume"):

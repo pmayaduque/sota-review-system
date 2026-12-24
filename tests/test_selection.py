@@ -13,7 +13,8 @@ def rec(i, **kw):
 
 def test_rank_limit_and_reserves():
     recs = [rec(i) for i in range(150)]
-    recs += [rec(200 + i, document_type="technical_report", relevance="medium", quartile="") for i in range(40)]
+    recs += [rec(200 + i, document_type="technical_report", relevance="medium", quartile="",
+                 source="institutions") for i in range(40)]
     recs += [rec(300 + i, document_type="review_article", relevance="medium") for i in range(20)]
     chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
     assert len(chosen) == 100
@@ -21,6 +22,22 @@ def test_rank_limit_and_reserves():
     assert sum(r["document_type"] == "review_article" for r in chosen) >= 10     # 10% review reserve
     chosen_a = rank_downloads.select(recs, 100, "a", ["Q1"], 2026)
     assert sum(r["document_type"] == "technical_report" for r in chosen_a) < 20
+
+
+def test_rank_balances_journals_conferences_and_preprints():
+    """The quartile alone left out every conference paper and preprint, among them the most cited."""
+    recs = [rec(i, quartile="Q1") for i in range(150)]
+    recs += [rec(200 + i, document_type="conference_paper", quartile="", citations=str(i)) for i in range(60)]
+    recs += [rec(300 + i, document_type="preprint", quartile="") for i in range(12)]
+    recs += [rec(400 + i, document_type="other", quartile="", source="openalex") for i in range(9)]
+    chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
+    n = lambda t: sum(r["document_type"] == t for r in chosen)
+    assert len(chosen) == 100 and n("preprint") == 12 and n("conference_paper") == 44
+    assert "r259" in {r["record_id"] for r in chosen}  # the most cited conference paper
+    assert n("other") == 0                              # grey records of no confirmed institution (AC-17)
+    recs += [rec(500 + i, document_type="preprint", quartile="") for i in range(60)]
+    chosen = rank_downloads.select(recs, 100, "b", ["Q1"], 2026)
+    assert sorted(n(t) for t in rank_downloads.BALANCED_TYPES) == [33, 33, 34]
 
 
 def test_rank_safety_net_per_question():
@@ -35,6 +52,14 @@ def test_rank_quartile_order():
     recs = [rec(1, quartile="Q3"), rec(2, quartile="Q1"), rec(3, quartile="unranked"), rec(4, quartile="Q2")]
     chosen = rank_downloads.select(recs, 2, "a", ["Q1"], 2026)
     assert {r["record_id"] for r in chosen} == {"r002", "r004"}
+
+
+def test_dedupe_merges_a_record_without_doi_across_years():
+    t = "Evolving heuristics with large language models"
+    rows = [{"record_id": "A", "source": "scispace", "title": t, "year": "2024", "document_type": "journal_article"},
+            {"record_id": "B", "source": "scopus", "title": t, "year": "2025", "doi": "10.1/b", "document_type": "journal_article"},
+            {"record_id": "C", "source": "openalex", "title": t, "year": "2025", "doi": "10.1/c", "document_type": "journal_article"}]
+    assert dedupe.dedupe(rows) == 1 and rows[0]["exclusion_reason"] == "duplicate of B"  # C has its own DOI: kept
 
 
 def test_dedupe_doi_and_title():
@@ -117,3 +142,10 @@ def test_plan_budget_windows():
     assert e["expected_entries"] == 1000 and e["windows_needed"] >= 3 and not e["fits_in_one_window"]
     small = plan_budget.estimate(10, 150, 1_500_000, 4)
     assert small["fits_in_one_window"]
+
+
+def test_entry_ids_over_999_count():
+    from common import ENTRY_ID_RE
+    assert ENTRY_ID_RE.findall("[Q1-004, Q1-1129]") == ["Q1-004", "Q1-1129"]
+    entries = {"Q1-1129": {"file_name": "a.pdf"}, "Q1-1130": {"file_name": "b.pdf"}}
+    assert select_references.statements("One [Q1-1129]. Two [Q1-1130, Q1-1129].", entries) == [{"a.pdf"}, {"a.pdf", "b.pdf"}]

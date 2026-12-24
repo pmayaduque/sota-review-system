@@ -18,7 +18,7 @@ open-access  For every `to_download` record: a legal open-access PDF found by th
              Each copy is checked against its record before it is filed. Requests identify the
              system honestly; a block or bot check is logged and the same request is made once
              more after at least 60 seconds, never worked around (AQ-20). Needs internet access
-             (runs in the Colab notebook).
+             (the Colab fallback; normally downloader/Code.gs does it, see downloads.py).
 intake       Recognises each PDF in the shared inbox folder (publisher file name such as
              1-s2.0-<PII>-main.pdf, DOI in the PDF metadata, DOI printed on the first page,
              then the title on the first pages), renames it per AQ-11 and moves it to
@@ -26,7 +26,7 @@ intake       Recognises each PDF in the shared inbox folder (publisher file name
              recognised with the reason (AQ-25). Files of other studies stay in the inbox.
 manual-list  Writes logs/manual_download_list.md and .csv in two groups (AQ-19): group A,
              subscription documents, with a UdeA proxy link; group B, documents with a free
-             copy listed that the notebook could not obtain, with the direct links.
+             copy listed that could not be obtained automatically, with the direct links.
 prepare-file Makes a document readable and transferable (RD-7, AQ-26): a missing or garbled
              text layer is replaced by OCR (logged in logs/ocr_applied.csv); a file over
              10 MB is compressed and, if still over, also saved as page-range parts in
@@ -56,7 +56,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CSV_COLUMNS, now, read_csv, run_paths, write_csv  # noqa: E402
 
 PROXY_LOGIN = "https://login.udea.lookproxy.com/login?url="
-PROXY_HOSTS = {"www.sciencedirect.com", "sciencedirect.com", "link.springer.com", "www.scopus.com"}
+PROXY_MENU = "https://login.udea.lookproxy.com/public/menu.htm"  # every database, after one sign-in
+PROXY_HOSTS = {"ieeexplore.ieee.org", "www.sciencedirect.com", "sciencedirect.com", "link.springer.com", "www.scopus.com"}
 USER_AGENT = "sota-review-system/4 (research use; mailto:{email})"
 DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>]+)", re.I)
 PII_RE = re.compile(r"(S\d{7}[\dX]\d{7}[\dX])", re.I)  # S + ISSN + year + item + check
@@ -419,8 +420,35 @@ def title_candidates(title: str, email: str, errors: list) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def author_words(authors: str, n: int = 8) -> list[list[str]]:
+    """The words of each author's name without initials, for "Chen J., Li K.", "Chen, Jun; Li, Kai"
+    and "Jun Chen, Kai Li" alike."""
+    parts = re.split(r";" if ";" in (authors or "") else r",", authors or "")
+    names = [[w for w in norm_words(re.sub(r"\b\w\.", " ", a)).split() if len(w) > 1] for a in parts]
+    return [w for w in names if w][:n]
+
+
+def likeness(row: dict, first_page: str) -> tuple[float, float | None]:
+    """Share of the title's words and of the authors found on the first page (None: no authors known)."""
+    page = set(norm_words(re.sub(r"(?<=[^\W\d_])\d+", " ", first_page)).split())  # "Wang1": affiliation mark
+    title = {w for w in norm_words(row.get("title", "")).split() if len(w) > 3}
+    people = author_words(row.get("authors", ""))
+    return (len(title & page) / max(1, len(title)),
+            sum(all(w in page for w in p) for p in people) / len(people) if people else None)
+
+
+def maybe_version(row: dict, first_page: str) -> bool:
+    """Most of the title's words and at least 60% (and two) of the authors: it may be a version of
+    the work under another title. Not proof: one group's papers on one topic look like this too, so
+    it is accepted only with a second sign, or after a look (AQ-28)."""
+    title, people = likeness(row, first_page)
+    n = len(author_words(row.get("authors", "")))
+    return n >= 2 and title >= 0.6 and people >= max(0.6, 2 / n)
+
+
 def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
-    """AQ-28: a free copy is filed only if its first pages show the record's title or DOI. A scan
+    """AQ-28: a free copy is filed only if its first pages show the record's title or DOI, or if an index
+    lists it for the DOI and it looks like a version under another title (`maybe_version`). A scan
     or garbled text layer cannot be checked: accepted only when an index listed it for the DOI."""
     import pymupdf
     from pdf_tools import text_layer_ok
@@ -428,6 +456,7 @@ def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
     try:
         with pymupdf.open(stream=content, filetype="pdf") as doc:
             text = "\n".join(doc[i].get_text() for i in range(min(3, doc.page_count)))
+            first = doc[0].get_text()
             readable = text_layer_ok(doc)
     except Exception:
         return False
@@ -436,7 +465,7 @@ def copy_matches(content: bytes, row: dict, by_doi: bool) -> bool:
         return True
     if title and (title in norm_words(text) or _title_on_page(title, norm_words(text))):
         return True
-    return by_doi and (not readable or not title)
+    return by_doi and (not readable or not title or maybe_version(row, first))
 
 
 class _Sites:
@@ -605,6 +634,22 @@ def open_access(run: Path, email: str, pause: float = 3.0, retry_wait: float = 6
 # ---------------------------------------------------------------- manual list and closing
 
 
+MDPI_SLUGS = {"a": "algorithms", "app": "applsci", "bs": "behavsci", "e": "entropy", "en": "energies",
+              "fi": "futureinternet", "info": "information", "math": "mathematics", "rs": "remotesensing",
+              "s": "sensors", "su": "sustainability", "sym": "symmetry", "w": "water", "pr": "processes"}
+
+
+def mdpi_file(doi: str) -> str:
+    """The publisher's own file address of an MDPI article (all are open access). www.mdpi.com refuses
+    programs, but it sends its PDF links to this file server, which answers them (AQ-28)."""
+    m = re.fullmatch(r"10\.3390/([a-z]+?)(\d{1,2})(\d{2})(\d{4})", clean_doi(doi))
+    if not m:
+        return ""
+    slug = MDPI_SLUGS.get(m[1], m[1])
+    name = f"{slug}-{int(m[2]):02d}-{int(m[4]):05d}"
+    return f"https://mdpi-res.com/d_attachment/{slug}/{name}/article_deploy/{name}.pdf"
+
+
 def links(row: dict) -> tuple[str, str]:
     doi = clean_doi(row.get("doi", ""))
     doi_link = f"https://doi.org/{doi}" if doi else ""
@@ -617,6 +662,8 @@ def links(row: dict) -> tuple[str, str]:
     if doi.startswith("10.1007/"):
         kind = "chapter" if row.get("document_type") in {"book_chapter", "conference_paper"} else "article"
         return PROXY_LOGIN + f"https://link.springer.com/{kind}/" + doi, doi_link
+    if doi.startswith("10.1109/"):
+        return PROXY_LOGIN + "https://ieeexplore.ieee.org/search/searchresult.jsp?queryText=" + quote(doi), doi_link
     if host == "www.scopus.com":  # the Scopus record page links to the full text
         return PROXY_LOGIN + url, doi_link or url
     return "", doi_link or url
@@ -630,8 +677,9 @@ def _rank(r: dict) -> float:
 
 
 def manual_list(run: Path) -> dict:
-    """Two groups (AQ-19): A, subscription documents (UdeA link); B, a free copy is listed but the
-    notebook could not obtain it (open the direct link, no proxy needed)."""
+    """Two groups (AQ-19): A, subscription documents (UdeA link); B, a free copy is listed but it
+    could not be obtained automatically (open the direct link, no proxy needed). Every
+    document still missing is listed, in rank order."""
     p, rows = _load(run)
     todo = sorted([r for r in rows if r.get("download_status") == "to_download"], key=_rank)
     items = []
@@ -646,7 +694,7 @@ def manual_list(run: Path) -> dict:
     write_csv(p["manual_csv"], items, list(items[0].keys()) if items else ["record_id"])
     lines = [f"# Download by hand ({len(items)} documents, updated {now()})", "",
              "Download each PDF on your phone or computer and send the files to Drive > SOTA reviews > "
-             "_inbox while the notebook is running. You do not need to rename anything.", ""]
+             "_inbox, then write \"ready\" in the chat. You do not need to rename anything.", ""]
     heads = {"A": "## A. Subscription: open the UdeA link (signed in to the library)",
              "B": "## B. Free copy listed but not obtained automatically: open the DOI or repository link"}
     for g in ("A", "B"):

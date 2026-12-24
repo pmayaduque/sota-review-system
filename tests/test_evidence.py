@@ -91,3 +91,10 @@ def test_init_requires_time_window(tmp_path):
     cfg.write_text(json.dumps({"topic": "t", "questions": [], "scope": "a", "download_permission": True}))
     with pytest.raises(SystemExit):
         state.init_run(tmp_path / "r", cfg)
+
+
+def test_a_fix_keeps_the_same_passage():
+    old = "It generates heuristics as code and evaluates them on small instances."
+    assert state.same_passage(old, "EoH is evolutionary. " + old)          # extended to name the subject
+    assert state.same_passage(old, "It generates heuristics as code")      # trimmed
+    assert not state.same_passage(old, "The method was tested on eleven problems with three models.")

@@ -20,7 +20,7 @@ Every file the agents exchange lives in the run folder (requirement 13.2). Agent
     download_log.csv            downloads, intake moves, close (AQ-18 to AQ-22)
     manual_download_list.md     still to download by hand, with links (AQ-19)
     manual_download_list.csv
-    acquisition_summary.json    the notebook's report at hand-over (AQ-27)
+    acquisition_summary.json    the counts at hand-over (AQ-25)
     ocr_applied.csv             documents whose text layer was replaced by OCR (RD-7)
     sjr.csv                     optional: an SJR table to use instead of data/scimago/ (RS-11)
     sjr_quartiles.csv           quartile per journal and how it was matched
@@ -114,7 +114,7 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 - `citations`: citation count shown by the source, for citations per year (AQ-17)
 - `relevance`: `high` or `medium` (included records only)
 - `question_tags`: tentative tags separated by `;`, e.g. `Q1;Q3`
-- `download_status`: `to_download` or `included_not_downloaded` (set by `rank_downloads.py`), then `downloaded` (notebook) or, at the close, `not_retrieved` (`acquire.py close`)
+- `download_status`: `to_download` or `included_not_downloaded` (set by `rank_downloads.py`), then `downloaded` or, at the close, `not_retrieved` (`acquire.py close`)
 - `download_route`: `open_access`, `public_site` or `researcher_manual`
 - `download_note`: where the file came from, how an inbox file was recognised, or why a free copy was not obtained, with the open-access routes tried and not tried (AQ-28)
 - `file_name`: name in `documents/` once downloaded
@@ -131,7 +131,7 @@ Shared by all runs, outside any run folder: `SOTA reviews/_inbox/`, where the re
 
 ## logs/manual_download_list.csv (AQ-19)
 
-`group, rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, by group and rank; rewritten every time the notebook takes new files. Group `A`: subscription (UdeA link). Group `B`: free copy listed but not obtained (direct link, and what was tried). The `.md` file has the same list for reading on a phone.
+`group, rank, record_id, title, authors, year, venue, doi, udea_link, doi_link, note`, by group and rank; rewritten after each intake. Group `A`: subscription (UdeA link). Group `B`: free copy listed but not obtained (direct link, and what was tried). The `.md` file has the same list for reading on a phone.
 
 ## logs/bibliography.csv (AQ-7)
 
@@ -139,7 +139,7 @@ Rebuilt by `acquire.py close` from the downloaded screening records, one row per
 
 `doc_id, file_name, authors, title, year, venue, doi, document_type, quartile, citations, origin, open_access, issn, volume, issue, pages, url`
 
-- `document_type`: `journal_article`, `conference_paper`, `book_chapter`, `review_article`, `white_paper`, `technical_report`, `other`
+- `document_type`: `journal_article`, `conference_paper`, `book_chapter`, `review_article`, `preprint` (scientific, not peer reviewed), `white_paper`, `technical_report`, `other`
 - `quartile`: `Q1`, `Q2`, `Q3`, `Q4` or `unranked` (SJR, RS-3); empty for non-journal types
 - `origin`: `sciencedirect`, `scopus`, `springer`, `google_scholar`, `scispace` or `institution:<institution id>`
 
@@ -190,3 +190,17 @@ One `## Q1. <question>` heading per question, each with `### Descriptive` and `#
 ## paper/paper.md (section 11)
 
 Markdown with the eight parts as `#` / `##` headings: title, Abstract, Keywords, 1 Introduction, 2 Methodology, 3 Results, 4 Conclusions, References. In-text citations use `[@doc_id]` keys, which `scripts/build_outputs.py` turns into the confirmed citation style. `paper/references.json` lists the selected `doc_id`s with their bibliographic data.
+
+## Downloader files (AQ-27)
+Request, `SOTA reviews/_downloader/requests/<run>_r<NN>.json`, written by `downloads.py request`:
+- `run_id`, `run_folder_id` (storage id of the study folder, inside `SOTA reviews`), `email`
+- `items`: `record_id, title, authors[][]` (words of each name)`, doi, url, oa_links[], skip_urls[], public_file` (true: grey literature, only the file at `url`)
+- `searches`: `id, source` (`arxiv`, `openalex`, `crossref`)`, query, from_year, to_year, max`; each gives `logs/downloader/<id>.json`, a list of records with `abstract` and `oa_links`
+- `moves`: `file_id, to` (`documents` or `already_in_study`)`, name`
+
+Result, `<study>/logs/downloader/<same name>`, written by the downloader:
+- `state`: `running` or `done`; `updated_at`; `moves` with `ok` and `error`
+- `items`: `record_id, status` (`pending`, `blocked` while the second attempt waits, `downloaded`, `not_obtained`), `url`, `route`, `routes` (tried), `listed`, `errors` (indexes not answering), `attempts` (`n, route, url, result, at`), `file` (`id, name, size, parts[]`)
+- `searches`: `id, done, count, total, complete, errors`
+
+A refused request leaves `_downloader/done/<name>.error.txt`. `logs/rejected_copies.csv`: `record_id, url, reason, at`.

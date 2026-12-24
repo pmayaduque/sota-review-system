@@ -20,13 +20,15 @@ Start nothing else until every required input is answered.
 - Create the run folder in the storage of IN-12, named `YYYY-MM-DD_topic-short-name`, write `run_config.json`, and run `python scripts/state.py init RUN --config run_config.json`.
 
 ### 0.3 Connections
-Check each connection the run will use: storage for the run folder, SciSpace (AQ-15), email for the notification (IN-13) and, if the system is loaded from it, GitHub. If one fails, ask the researcher to connect or re-authorise it now. Make sure the storage has the shared inbox folder `SOTA reviews/_inbox` and the download notebook (`colab/download_batch.ipynb`, built by `colab/build_notebook.py`), with its `RUN_FOLDER` set to this run's folder.
+Check each connection the run will use: storage for the run folder, SciSpace (AQ-15), email for the notification (IN-13) and, if the system is loaded from it, GitHub. If one fails, ask the researcher to connect or re-authorise it now. Make sure the storage has the shared inbox folder `SOTA reviews/_inbox` and that the downloader works: `SOTA reviews/_downloader/status.json` is recent (AQ-27). If it was never installed, guide the researcher through `downloader/INSTALAR.md` (once, about one screen of steps, easier on a computer).
 
 ### 0.4 Database sign-in and hit check
 Open these addresses, exactly as written, in your browser (AQ-1):
 - `https://login.udea.lookproxy.com/login?url=https://www.sciencedirect.com`
 - `https://login.udea.lookproxy.com/login?url=https://www.scopus.com/home.url`
 - `https://login.udea.lookproxy.com/login?url=https://link.springer.com`
+
+IEEE Xplore and the other databases are in the library menu, `https://login.udea.lookproxy.com/public/menu.htm`, after the same sign-in.
 
 The researcher signs in personally, through the platform's secure sign-in card or by taking control of the browser. Never ask for, see, store or type credentials (OP-4, AQ-2). One sign-in usually opens all three; check each one anyway. This session is for searching; full texts are not downloaded in your browser (AQ-18).
 
@@ -44,7 +46,7 @@ Run each check and record it in `run_config.json` under `readiness`:
 | --- | --- |
 | Run folder | Write a test file in the run folder and read it back |
 | Proxy databases | A test search runs in each database; one known article shows its full text (AQ-3) |
-| Download notebook | The notebook is in the storage, its `RUN_FOLDER` is this run, and the inbox folder exists |
+| Downloader | `SOTA reviews/_downloader/status.json` shows a run in the last 20 minutes, and the inbox folder exists |
 | SciSpace | A test query returns results |
 | Google Scholar | A test query returns results without a block or CAPTCHA |
 | Email | The notification account is connected and authorised to send |
@@ -58,12 +60,14 @@ Fix every failure with the researcher present, or record their decision to drop 
 
 | Part | Who | You do |
 | --- | --- | --- |
-| 1.1 Search and screening | Search agent; researcher | Start it in run mode. Give the researcher the export steps of `agents/search.md` (AQ-24): starting from the library entry point, they export Scopus and ScienceDirect results to `SOTA reviews/_inbox`. Then the agent merges, deduplicates and screens. |
-| 1.2 Ranking | Search agent | It runs `rank_downloads.py`, then checks open-access routes 5 and 6 (AQ-28). Before the notebook starts, check that every `to_download` record with a DOI or title has `oa_checked` filled or a logged block that explains the gap; if not, send it back to the search agent, because the notebook runs only once. Then tell the researcher how many documents are to download and ask them to start the notebook **once** (AQ-27). |
-| 1.3 to 1.5 One notebook run | Researcher | The notebook downloads the open-access and public files (with a second attempt after any block, AQ-20), shows the list in two groups (A subscription, B free copy not obtained), then takes each file the researcher sends to `SOTA reviews/_inbox` as it arrives, recognises, renames, prepares (OCR, parts for large files) and reports it (AQ-21, AQ-25, AQ-26). The researcher presses Stop when they have sent everything; the notebook writes `logs/acquisition_summary.json`. Never ask the researcher to run it again or to run any other cell. |
-| 1.6 Close and hand-over | You | Read `logs/acquisition_summary.json`. Bring the documents into your workspace; for any file you cannot transfer whole, bring its parts from `documents/_parts/` and run `python scripts/acquire.py join-parts RUN`. Resolve what the notebook could not: an inbox file not recognised that matches a listed record is identified by you and filed with `acquire.py intake`. Tell the researcher at once about any file still not recognised (AQ-25). Then run `python scripts/acquire.py close RUN`, `python scripts/sjr_lookup.py RUN` (RS-11; it uses the latest table in `data/scimago/`) and `python scripts/plan_budget.py RUN > logs/budget.json` (OP-15). Check that every file in `documents/` has one row in `logs/bibliography.csv`, report downloaded and not-retrieved counts and the usage estimate, run `state.py step RUN 1 done`, and tell the researcher they can leave. |
+| 1.1 Search and screening | Search agent; researcher | Start it in run mode. Give the researcher the export steps of `agents/search.md` (AQ-24): starting from the library entry point, they export Scopus and ScienceDirect results to `SOTA reviews/_inbox`. At the same time, send the search agent's `searches.json` for arXiv, OpenAlex and Crossref to the downloader and add the results with `downloads.py collect-search` (AQ-29). Then the agent merges, deduplicates and screens. |
+| 1.2 Ranking | Search agent | It runs `rank_downloads.py`. Open-access routes 5 and 6 (AQ-28) come after the first request, only for what it did not obtain. |
+| 1.3 Automatic downloads | You | `python scripts/downloads.py request RUN --folder-id <id of the run folder in the storage> --email <contact>`, then upload the file it wrote to `SOTA reviews/_downloader/requests` (AQ-27). Schedule a look every 15 to 20 minutes. When `logs/downloader/<request>.json` in the storage says `done` (or as files arrive), bring it and the files of `documents/_incoming` into your workspace, with the parts of any file over 10 MB, and run `downloads.py collect`. For each copy under `check`, compare its first page with the record's abstract and authors, and repeat `collect` with `--accept`; if the copy is a different version of the work, cite the version read. Then give the search agent the records under `not_obtained` for routes 5 and 6; check that each has `oa_checked` filled or a logged block that explains the gap. Send one second request, `--round 2 --records ...`, with them and with those under `retry` (wrong document). Then `acquire.py prepare-file` for every filed document (OCR, AQ-26). |
+| 1.4 Downloads by hand | Researcher | Run `python scripts/acquire.py manual-list RUN` and give the researcher the list as a page they can open on the phone (AQ-19). Tell them to sign in once at the UdeA menu (AQ-1) before opening the links, and which publishers always need them (AQ-30: IEEE, ACM, Elsevier). Do not try the ACM bot check again. They download what they choose, share it to `SOTA reviews/_inbox`, and write "ready". |
+| 1.5 Intake | You | List the inbox, bring its PDFs into a local folder (parts from `_inbox/_parts` for the large ones, then `downloads.py join DIR`), and run `python scripts/acquire.py intake RUN --inbox DIR`. Report every file (AQ-25). Repeat when more files come. File them in the storage too: pass `{file_id, to, name}` for each (`to`: `documents` or `already_in_study`), and the `moves` of `collect`, in a request with `--moves`; with `--records ""` it asks for no download. |
+| 1.6 Close and hand-over | You | When the researcher says they are done, or asks you to go on without more files, run `python scripts/acquire.py close RUN`, `python scripts/acquire.py summary RUN`, `python scripts/sjr_lookup.py RUN` (RS-11; it uses the latest table in `data/scimago/`) and `python scripts/plan_budget.py RUN > logs/budget.json` (OP-15). Check that every file in `documents/` has one row in `logs/bibliography.csv`, report downloaded and not-retrieved counts and the usage estimate, run `state.py step RUN 1 done`, and tell the researcher they can leave. |
 
-Never download full texts yourself, never ask for credentials, and never work around a block (AQ-18, AQ-20). A first block is not final: the notebook makes the second attempt itself. Do not accept "blocked" or "no open-access copy" in `download_note` without the routes tried (AQ-28); report any route marked NOT tried at hand-over.
+Never download full texts yourself, never ask for credentials, and never work around a block (AQ-18, AQ-20). A first block is not final: the downloader makes the second attempt itself. Do not accept "blocked" or "no open-access copy" in `download_note` without the routes tried (AQ-28); report any route marked NOT tried at hand-over.
 
 ## Steps 2 to 10 (section 4, unattended)
 
@@ -84,7 +88,7 @@ Rules for every step:
 | 6 | Run `state.py start-round RUN 2`, `quote_match.py RUN --round 2` and `review.py batches RUN 2 1`, then start one **reviewer agent** for round 2 on the fixed entries only. Then run `review.py apply RUN 2`. |
 | 7 | Run `state.py finalise RUN`. Questions with no accepted entry are unanswered (EV-6). This step applies the verdicts mechanically; it is not a content review. |
 | 8 | Start the **researcher agent**. Then run `python scripts/check_citations.py answers RUN --fix` (RA-8) and record any removed ids in the report. If `review_answers_first` is true, stop here and wait. |
-| 9 | Start the **writer agent**. It runs `select_references.py` and `check_citations.py paper` itself. If the writer reports RS-4 (protected references over the limit), skip the paper and report why. |
+| 9 | Start the **writer agent**. It runs `select_references.py` and `check_citations.py paper` itself. If the writer reports RS-4 (protected references over the limit), skip the paper and report why. Then start one **claim checker agent** (`agents/checker.md`, WR-8). Apply its corrections to `paper.md` and `answers.md`, exactly as written, and run `check_citations.py` on both again. |
 | 10 | Run `python scripts/build_outputs.py all RUN` and `python scripts/validate_run.py RUN`. Write `run_report.md` (below), copy it to `deliverables/`, and send the notification email with the summary and links. Delete the check task. |
 
 ## Run report (`run_report.md`)
@@ -96,6 +100,7 @@ Rules for every step:
 - Every stop and resume (from `state.json`), every failure handled under 13.3, and every choice made under OP-5.
 - The usage estimate (`logs/budget.json`) against what actually happened: usage-limit stops, their times and how long the run waited.
 - Files with OCR applied, files transferred in parts, inbox files not recognised, and how journal quartiles were obtained (RS-11).
+- The claim check: statements checked, supported, partly and not supported, and corrections applied (WR-8).
 - The result of `validate_run.py` and the page check.
 
 ## Resume (OP-13)

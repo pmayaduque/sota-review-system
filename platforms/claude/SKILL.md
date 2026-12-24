@@ -22,4 +22,4 @@ You are the **coordinator**: follow `agents/coordinator.md` from step 0.1. To st
 | Notification (IN-13) | Gmail connector, sending to the researcher's own address |
 | Models (OP-12) | The same Claude Sonnet model for every agent, unless the researcher chooses otherwise at step 0.2 |
 
-Step 0.5 needs these advance authorisations: writing to Drive, creating the scheduled task, and sending the email. Full texts are not downloaded in Claude's cloud browser: the researcher runs `colab/download_batch.ipynb` from their Drive once and downloads subscription texts in their own browser while it runs (AQ-18 to AQ-21, AQ-27).
+Step 0.5 needs these advance authorisations: writing to Drive, creating the scheduled task, and sending the email. Full texts are not downloaded in Claude's cloud browser: the downloader installed in the researcher's Google account gets the open copies (requests go through the Drive connector, which creates files but cannot overwrite them: use a new name for each request), and the researcher downloads subscription texts in their own browser (AQ-18 to AQ-21, AQ-27). OCR needs `pip install ocrmypdf` in the workspace if it is missing.

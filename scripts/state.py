@@ -15,6 +15,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
+import difflib
+import fcntl
 import json
 import sys
 from pathlib import Path
@@ -100,7 +103,27 @@ def add_entry(run, entry: dict) -> None:
     write_jsonl(p["entries"], rows)
 
 
+@contextlib.contextmanager
+def _locked(path: Path):
+    """Several agents may correct entries at the same time (OP-14): one writes, the others wait."""
+    with open(path.with_name(".entries.lock"), "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        yield
+
+
+def same_passage(old: str, new: str) -> bool:
+    """CR-2: a fix may trim the quote or extend it to the text next to it, never replace it."""
+    a, b = old.split(), new.split()
+    m = difflib.SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
+    return m.size >= 0.5 * min(len(a), len(b))
+
+
 def set_status(run, entry_id: str, new: str, patch: dict | None = None) -> None:
+    with _locked(run_paths(run)["entries"]):
+        _set_status(run, entry_id, new, patch)
+
+
+def _set_status(run, entry_id: str, new: str, patch: dict | None) -> None:
     p = run_paths(run)
     rows = read_jsonl(p["entries"])
     for r in rows:
@@ -113,6 +136,8 @@ def set_status(run, entry_id: str, new: str, patch: dict | None = None) -> None:
                 bad = set(patch) - allowed
                 if bad:
                     raise SystemExit(f"a fix may not change {sorted(bad)} (CR-2)")
+                if "quote" in patch and not same_passage(r["quote"], patch["quote"]):
+                    raise SystemExit("the new quote is another passage: fix the same one or delete the entry (CR-2)")
                 r.update(patch)
             r["status"] = new
             r["history"].append({"status": new, "at": now()})

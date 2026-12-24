@@ -56,7 +56,8 @@ def validate(run) -> list[str]:
         probs.append(f"scope (a) but {len(grey)} grey-literature documents in the corpus")
     if cfg.get("scope") == "b":
         inst = [r for r in read_csv(p["institutions"]) if str(r.get("confirmed")).lower() in ("yes", "true", "1")]
-        if len(inst) < 10:
+        reason = any("institutions" in str(x).lower() for x in cfg.get("decisions", []))  # AQ-16: the reason, in the settings
+        if len(inst) < 10 and not reason:
             probs.append(f"scope (b) with {len(inst)} confirmed institutions (AQ-16 asks for at least 10, or a reason)")
         ids = {r["institution_id"] for r in inst}
         open_sources = {"sciencedirect", "scopus", "springer", "google_scholar", "scispace"}

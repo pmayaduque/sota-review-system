@@ -1,5 +1,26 @@
 # Changelog
 
+## v4.2 downloader in place of the notebook (23 December 2026)
+
+The Colab notebook stopped with 34 of 100 files when the researcher's phone lost the session. The system is meant to be started and followed from a phone.
+- **Downloader (AQ-18, AQ-27).** `downloader/Code.gs`, a Google Apps Script installed once. A timer finds the coordinator's requests in the storage and gets the open copies, with the same routes, second attempt and honest identification as before (AQ-20, AQ-28). It tries the search agent's links first.
+- **Checking moves to the coordinator.** `scripts/downloads.py`: `request`, `collect` (checks each copy, names and files it, lists what to ask again) and `join`. A copy that is another document is not fetched twice.
+- **Files over 10 MB (AQ-26)** arrive as numbered parts of the identical file, also for files the researcher sends.
+- **Manual list (AQ-19).** Every document still missing, in rank order. The researcher writes "ready"; no notebook to watch or stop.
+- **More open copies (AQ-28),** from what failed in the first run with v4.1: Semantic Scholar and Europe PMC by DOI, the preprint Crossref relates to a paper, OpenAlex, HAL and Crossref preprints by title, preprints under another title found by their authors, arXiv's address for programs, PDF links in more kinds of page, a second attempt after a connection error and not only after a block, and public web pages that have no PDF.
+- **Retitled copies** are checked by the coordinator. Tested on the 69 documents of that run: a rule on authors and title words alone would have exchanged papers of the same group 41 times.
+- **Searches in arXiv, OpenAlex and Crossref (AQ-29, IN-4),** with abstracts and every page of results. New document type `preprint`; a preprint and its published version are merged (AQ-8).
+- **Balanced selection (AQ-17).** Quartile first filled the 100 places with journals and left out every conference paper and preprint, among them the most cited of the field. After the places for reviews and institutions, the rest go in equal parts to journals, conferences and preprints. Grey records of no confirmed institution no longer enter (AC-17).
+- **Routes 5 and 6 after the first request (AQ-28).** Checked by the search agent only for what the downloader did not obtain (23 of 100 in the first real run). A PDF linked by a public page waits for the coordinator's look: one was a 1996 paper that the page cited.
+- **Publisher by publisher (AQ-30, AQ-1).** MDPI articles are asked first at the publisher's own file server, which answers the downloader although the main site does not. The manual list links IEEE articles through the UdeA library. ACM goes to the manual list: its bot check could not be passed even with the researcher's permission.
+- **Quote check (VR-3).** A page range passes only if every cited page holds part of the quote. A reviewer found entries that cited one page too many; the script then found 18 of 1,370.
+- **Entries over 999.** Ids with four digits were ignored in citations and reference selection: with 1,280 entries, 26 of 99 cited documents were left out.
+- **Documents.** Deep headings, table widths and headers, control characters in the workbook, and truncation asterisks of search strings (they were lost as italics).
+- **Claim check (WR-8).** New agent `agents/checker.md` between the article and the documents. In the first complete run it judged 174 cited statements: 159 supported, 15 wider than their quotes, none without support.
+- **Appendices without a heading (RD-9)** were taken for references: 51 pages in 15 of 99 documents. The readers noticed most of them and read them another way; now the script keeps them.
+- **Fewer than 10 institutions** pass the validation when the reason is in the settings (AQ-16).
+- The notebook stays in `colab/` as a fallback. New AC-26 to AC-31; AC-20 reworded.
+
 ## v4.1 retries, open-access check and SJR table (22 December 2026)
 
 Two changes prepared on v3 (branches `retry-and-open-access-rules` and `add-scimago-sjr-2025`), integrated into v4. In the first run with the v3 acquisition, the download helper stopped using ScienceDirect after one bot-check response and declared records "no open-access copy" after checking only Unpaywall and OpenAlex, although the researcher then obtained most of them.

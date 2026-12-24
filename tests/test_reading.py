@@ -53,6 +53,8 @@ def test_quote_across_page_break_matches(run):
          "quote": "Firms report that the passport will be mandatory for batteries and textiles within a few years.",
          "evidence": "x"}
     assert quote_match.check_entry(e, p["documents"])["quote_check"] == "pass"
+    one = quote_match.check_entry({**e, "quote": "textiles within a few years."}, p["documents"])
+    assert one["quote_check"] == "fail" and "file page 5" in one["reason"]  # page 4 holds none of it
 
 
 def test_soft_hyphen_line_break_joins_word():
@@ -119,3 +121,26 @@ def test_merge_and_review_apply(run):
          "relevance_check": "pass", "reason": ""}) + "\n")
     assert review.apply(run, 1)["accepted"] == 1
     assert read_jsonl(run_paths(run)["entries"])[0]["status"] == "accepted"
+
+
+def test_appendix_without_heading_is_kept_and_references_are_not(tmp_path):
+    refs = "\n".join(f"Smith, J. ({2000 + i}). A title about passports and materials. Journal of Things, {i}." for i in range(20))
+    prompt = "Prompt used to ask the model for a new operator and its description. " * 12
+    doc = pymupdf.open()
+    for text in ["Body text."] * 4 + ["End.\nReferences\n" + refs, refs, prompt, prompt + "Later page."]:
+        doc.new_page().insert_textbox(pymupdf.Rect(50, 50, 560, 800), text, fontsize=9)
+    f = tmp_path / "a.pdf"
+    doc.save(f)
+    c = clean_document(pymupdf.open(f))
+    assert c["status"][5:] == ["references", "appendix", "appendix"] and "Prompt used" in c["pages"][6]
+
+
+def test_appendix_heading_after_the_last_references(tmp_path):
+    ref = "Smith, J. (2019). A title. Journal."
+    doc = pymupdf.open()
+    for text in ["Body."] * 3 + ["References\n" + ref, "\n".join([ref] * 9 + ["Appendix A", "Survey items."])]:
+        doc.new_page().insert_textbox(pymupdf.Rect(50, 50, 560, 800), text, fontsize=9)
+    f = tmp_path / "a.pdf"
+    doc.save(f)
+    c = clean_document(pymupdf.open(f))
+    assert c["status"][4] == "appendix" and "Survey items" in c["pages"][4] and "Smith" not in c["pages"][4]
