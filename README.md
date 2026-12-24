@@ -12,12 +12,14 @@ A provider-agnostic multi-agent system that produces a state-of-the-art review a
 | Reviewer | Independently verifies every evidence entry against its source |
 | Researcher | Answers each research question: a descriptive part and a discussion part |
 | Writer | Writes the state-of-the-art review article |
+| Claim checker | Independently compares every cited statement of the answers and the article with its quotes, before the documents are built |
 
 ## Sources
 
 - ScienceDirect, Scopus and Springer Nature Link, through the UdeA institutional proxy (the researcher signs in at step 0)
 - Google Scholar (open access only)
 - SciSpace (through its connector)
+- arXiv, OpenAlex and Crossref (open indexes, searched by the downloader)
 - With scope (b): public reports and technical documents from at least 10 relevant institutions and organisations
 
 ## Repository layout
@@ -29,7 +31,7 @@ A provider-agnostic multi-agent system that produces a state-of-the-art review a
 | `docs/workflow.png` | Workflow diagram |
 | `AGENTS.md` | Entry point for any AI platform: what to read and the platform requirements |
 | `docs/data_formats.md` | Every file the agents exchange in a run folder |
-| `agents/` | Instructions for the six agents |
+| `agents/` | Instructions for the seven agents |
 | `scripts/` | Deterministic scripts: run state, PDF reading, clean body text and OCR detection, parallel reading and review batches (`reader.py`, `review.py`), quote matching, duplicates, download ranking, acquisition (open access, intake, large files, closing), SJR quartiles, usage budget, citation checks, reference selection, Excel/Word outputs and page check, run validation |
 | `downloader/` | The downloader, a Google Apps Script installed once: gets the open-access copies for every study (`INSTALAR.md`, in Spanish) |
 | `colab/` | Fallback only: the download notebook used before v4.2 |
